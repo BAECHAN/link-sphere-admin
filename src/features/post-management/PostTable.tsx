@@ -1,0 +1,255 @@
+import { Badge } from '@baechan/ui/atoms/badge';
+import { Button } from '@baechan/ui/atoms/button';
+import { Checkbox } from '@baechan/ui/atoms/checkbox';
+import { cn } from '@baechan/ui/lib/tailwind/utils';
+import { ExternalLink, Lock } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { formatDate, formatDateTime } from './format-date';
+import { useRetryAnalysis } from './retry';
+import { toggleAll, toggleOne } from './selection';
+import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
+
+type PostTableProps = {
+  posts: Post[];
+  /** 다른 목록을 받는 동안 앞의 목록을 흐리게 남겨 둘 때 켠다 */
+  disabled: boolean;
+};
+
+export function PostTable({ posts, disabled }: PostTableProps) {
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  const retry = useRetryAnalysis({ onSuccess: () => setCheckedIds([]) });
+  const selectable = posts.filter(isRetryable);
+  // 목록에서 사라졌거나 돌릴 수 없게 된 글은 뺀다. 보이지 않는 글을 함께 맡기지 않는다
+  const selectedIds = checkedIds.filter((id) => selectable.some((post) => post.id === id));
+  const isLocked = disabled || retry.isPending;
+  const tableRef = useRef<HTMLTableElement>(null);
+  // 막대의 버튼은 누르면 막대와 함께 사라진다. 키보드 초점을 잃지 않게 표로 옮긴다
+  const focusTable = () => tableRef.current?.focus({ preventScroll: true });
+
+  return (
+    <div className={cn('relative transition-opacity', disabled && 'opacity-60')}>
+      <p role="status" className="sr-only">
+        {selectedIds.length > 0 && `${selectedIds.length}건 골랐어요`}
+      </p>
+      {selectedIds.length > 0 && (
+        // 폰에서는 화면 아래에 붙고, 넓은 화면에서는 머리줄을 덮는다. 높이를 차지하지 않아 고를 때 표가 밀리지 않는다
+        <div
+          role="group"
+          aria-label="고른 글"
+          className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-stroke-neutral-weak bg-bg-layer-floating p-3 md:sticky md:top-0 md:bottom-auto md:-mb-12 md:ml-12 md:h-12 md:rounded-tr-lg md:border-r md:bg-bg-neutral-weak md:py-0 md:pr-3 md:pl-0"
+        >
+          <p className="flex-1 text-sm font-medium">{selectedIds.length}건 골랐어요</p>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isLocked}
+            onClick={() => {
+              setCheckedIds([]);
+              focusTable();
+            }}
+          >
+            고르기 취소
+          </Button>
+          <Button
+            size="sm"
+            disabled={isLocked}
+            onClick={() => {
+              retry.mutate(selectedIds);
+              focusTable();
+            }}
+          >
+            {retry.isPending ? '맡기는 중' : '다시 분석하기'}
+          </Button>
+        </div>
+      )}
+      <table
+        ref={tableRef}
+        tabIndex={-1}
+        aria-label="글 목록"
+        className="w-full table-fixed border-separate border-spacing-0 rounded-lg border border-stroke-neutral-weak bg-bg-layer-default text-sm"
+      >
+        <thead className="text-left text-xs text-fg-neutral-muted md:sticky md:top-0 md:z-10">
+          <tr className="[&>th]:h-12 [&>th]:border-b [&>th]:border-stroke-neutral-weak [&>th]:bg-bg-neutral-weak [&>th]:font-normal">
+            <th scope="col" className="w-12 rounded-tl-lg pl-4">
+              {selectable.length > 0 ? (
+                <Checkbox
+                  aria-label={selectedIds.length > 0 ? '모두 풀기' : '이 쪽의 글 모두 고르기'}
+                  className="block"
+                  checked={headerState(selectedIds.length, selectable.length)}
+                  disabled={isLocked}
+                  onCheckedChange={() => setCheckedIds(toggleAll(posts, selectedIds))}
+                />
+              ) : (
+                <span className="sr-only">고르기</span>
+              )}
+            </th>
+            <th scope="col" className="max-md:rounded-tr-lg">
+              글
+            </th>
+            <th scope="col" className="w-60 max-md:hidden">
+              AI 요약 상태
+            </th>
+            <th scope="col" className="w-28 max-md:hidden">
+              올린 날
+            </th>
+            <th scope="col" className="w-36 rounded-tr-lg max-md:hidden">
+              마지막 분석
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {posts.map((post) => {
+            const isSelected = selectedIds.includes(post.id);
+
+            return (
+              <PostRow
+                key={post.id}
+                post={post}
+                isSelected={isSelected}
+                disabled={isLocked}
+                onToggle={() => setCheckedIds(toggleOne(selectedIds, post.id))}
+              />
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function headerState(selectedCount: number, selectableCount: number) {
+  if (selectedCount === 0) {
+    return false;
+  }
+
+  return selectedCount === selectableCount ? true : 'indeterminate';
+}
+
+type PostRowProps = {
+  post: Post;
+  isSelected: boolean;
+  disabled: boolean;
+  onToggle: () => void;
+};
+
+function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
+  const checkboxId = `post-${post.id}`;
+  const titleClassName = 'line-clamp-2 font-medium md:line-clamp-1';
+  const uploadedAt = <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>;
+  const analyzedAt = post.requestedAt ? (
+    <time dateTime={post.requestedAt}>{formatDateTime(post.requestedAt)}</time>
+  ) : (
+    NO_RECORD
+  );
+
+  return (
+    <tr
+      className={cn(
+        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 not-last:[&>td]:border-b',
+        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 폰에서는 글 칸이 마지막이다
+        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-md:last:[&>td]:nth-2:rounded-br-lg',
+        // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
+        isSelected && '[&>td]:bg-bg-informative-weak [&_.text-fg-neutral-muted]:text-fg-neutral'
+      )}
+    >
+      <td className="pl-4">
+        {isRetryable(post) && (
+          <Checkbox
+            id={checkboxId}
+            className="relative z-1 mt-0.5 block"
+            checked={isSelected}
+            disabled={disabled}
+            onCheckedChange={onToggle}
+          />
+        )}
+      </td>
+      <td className="pr-3">
+        {isRetryable(post) ? (
+          // 줄의 어디를 눌러도 골라지게 라벨을 줄 전체로 넓힌다. 체크박스와 링크는 그 위에 둔다
+          <label
+            htmlFor={checkboxId}
+            className={cn(
+              titleClassName,
+              'after:absolute after:inset-0',
+              !disabled && 'cursor-pointer'
+            )}
+          >
+            <PostTitle post={post} />
+          </label>
+        ) : (
+          <p className={titleClassName}>
+            <PostTitle post={post} />
+          </p>
+        )}
+        {!isMasked(post) && (
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-fg-neutral-muted">
+            <span className="max-w-1/2 shrink-0 truncate">{post.nickname ?? '탈퇴한 회원'}</span>
+            {post.url && (
+              <>
+                <span aria-hidden>·</span>
+                <PostLink url={post.url} />
+              </>
+            )}
+          </div>
+        )}
+        {/* 폰에서는 나머지 칸을 글 아래로 모은다 */}
+        <div className="mt-2 md:hidden">
+          <PostStatus post={post} />
+          <p className="mt-1 text-xs text-fg-neutral-muted">
+            올린 날 {uploadedAt} · 마지막 분석 {analyzedAt}
+          </p>
+        </div>
+      </td>
+      <td className="pr-3 max-md:hidden">
+        <PostStatus post={post} />
+      </td>
+      <td className="text-fg-neutral-muted max-md:hidden">{uploadedAt}</td>
+      <td className="text-fg-neutral-muted max-md:hidden">{analyzedAt}</td>
+    </tr>
+  );
+}
+
+function PostStatus({ post }: { post: Post }) {
+  const { label, tone } = STATUS_INFO[post.status];
+
+  return (
+    <>
+      <Badge variant="secondary" tone={tone}>
+        {label}
+      </Badge>
+      <p className="mt-1 text-xs text-fg-neutral-muted">{describeReason(post)}</p>
+    </>
+  );
+}
+
+/** 서버는 다른 회원의 비공개 글이면 제목, 링크, 닉네임을 주지 않는다. */
+const isMasked = ({ isPrivate, url }: Post) => isPrivate && !url;
+
+function PostTitle({ post }: { post: Post }) {
+  if (isMasked(post)) {
+    return (
+      <span className="flex items-center gap-1.5 font-normal text-fg-neutral-muted">
+        <Lock aria-hidden className="size-3.5 shrink-0" />
+        다른 회원의 비공개 글
+      </span>
+    );
+  }
+
+  return post.title || '제목 없음';
+}
+
+function PostLink({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      className="relative z-1 inline-flex min-w-0 items-center gap-1 hover:underline"
+    >
+      <span className="truncate">{URL.canParse(url) ? new URL(url).host : url}</span>
+      <ExternalLink aria-hidden className="size-3 shrink-0" />
+      <span className="sr-only">새 탭에서 열기</span>
+    </a>
+  );
+}

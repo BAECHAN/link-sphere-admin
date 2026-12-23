@@ -557,6 +557,30 @@
         ],
         "type": "object"
       },
+      "ApiResponsePostAdminPageResponse": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/PostAdminPageResponse"
+          },
+          "message": {
+            "type": "string"
+          },
+          "status": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "data",
+          "message",
+          "status",
+          "timestamp"
+        ],
+        "type": "object"
+      },
       "ApiResponsePostBookmarkResponse": {
         "properties": {
           "data": {
@@ -1579,6 +1603,166 @@
         ],
         "type": "object"
       },
+      "PostAdminPageResponse": {
+        "properties": {
+          "content": {
+            "items": {
+              "$ref": "#/components/schemas/PostAdminResponse"
+            },
+            "type": "array"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/PostAdminStatusCounts"
+          },
+          "totalCount": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "content",
+          "counts",
+          "totalCount"
+        ],
+        "type": "object"
+      },
+      "PostAdminResponse": {
+        "properties": {
+          "contentLength": {
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "hasSummary": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "uuid",
+            "type": "string"
+          },
+          "isPrivate": {
+            "type": "boolean"
+          },
+          "nickname": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "SITE_BLOCKED",
+              "SITE_TIMEOUT",
+              "PAGE_NOT_FOUND",
+              "SITE_ERROR",
+              "CONTENT_TOO_SHORT",
+              "SUMMARY_EMPTY",
+              "AI_QUOTA_EXCEEDED",
+              "AI_REFUSED",
+              "AI_TRUNCATED",
+              "AI_ERROR"
+            ],
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "requestedAt": {
+            "format": "date-time",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "enum": [
+              "FAILED",
+              "SUMMARY_MISSING",
+              "NOT_ANALYZED",
+              "UNREACHABLE",
+              "STALLED",
+              "PROCESSING",
+              "INSUFFICIENT_CONTENT",
+              "COMPLETED",
+              "SUMMARIZED_ON_UPLOAD"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "createdAt",
+          "hasSummary",
+          "id",
+          "isPrivate",
+          "status"
+        ],
+        "type": "object"
+      },
+      "PostAdminStatusCounts": {
+        "properties": {
+          "completed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "failed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "insufficientContent": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "notAnalyzed": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "processing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "stalled": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "summaryMissing": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "unreachable": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "completed",
+          "failed",
+          "insufficientContent",
+          "notAnalyzed",
+          "processing",
+          "stalled",
+          "summaryMissing",
+          "unreachable"
+        ],
+        "type": "object"
+      },
       "PostBookmarkResponse": {
         "properties": {
           "folderIds": {
@@ -2097,9 +2281,95 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/admin/post": {
+      "get": {
+        "description": "최신 글부터 page(1부터)·size(최대 50)로 읽는다. status 를 여러 개 주면 그 상태들만 준다. status 와 query 가 모두 없으면 올릴 때 요약된 글(SUMMARIZED_ON_UPLOAD)을 뺀다. query 는 글 주소, 제목, 원문 링크, 닉네임으로 찾는다. ids(최대 50개)를 주면 다른 조건과 상관없이 그 글들만 준다. counts 는 조건과 상관없는 상태별 전체 수다. 다른 회원의 비공개 글은 글 주소로만 찾아지고 title·url·nickname 이 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(ids 가 50개를 넘음) · 400 INVALID_PATH_VARIABLE(모르는 status 나 잘못된 형식)",
+        "operationId": "getPosts",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "items": {
+                "enum": [
+                  "FAILED",
+                  "SUMMARY_MISSING",
+                  "NOT_ANALYZED",
+                  "UNREACHABLE",
+                  "STALLED",
+                  "PROCESSING",
+                  "INSUFFICIENT_CONTENT",
+                  "COMPLETED",
+                  "SUMMARIZED_ON_UPLOAD"
+                ],
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "ids",
+            "required": false,
+            "schema": {
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "type": "array"
+            }
+          },
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "format": "int32",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "size",
+            "required": false,
+            "schema": {
+              "default": 10,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiResponsePostAdminPageResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        },
+        "summary": "글 목록 조회",
+        "tags": [
+          "관리자 - 글 관리"
+        ]
+      }
+    },
     "/admin/post/ai-analysis": {
       "post": {
-        "description": "고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. 실패했거나 본문이 없었거나 멈춘 글만 맡기고(requestedIds), 이미 처리 중이거나 분석이 끝났거나 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)",
+        "description": "고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. GET /admin/post 의 status 가 FAILED·SUMMARY_MISSING·NOT_ANALYZED·UNREACHABLE·STALLED 인 글만 맡기고(requestedIds), 나머지와 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)",
         "operationId": "retryAIAnalysis",
         "requestBody": {
           "content": {
@@ -4503,6 +4773,14 @@
   ],
   "tags": [
     {
+      "description": "글마다 AI 분석이 어떻게 됐는지 보고 글을 찾는다(관리자 전용)",
+      "name": "관리자 - 글 관리"
+    },
+    {
+      "description": "기기 푸시 토큰 등록·해제",
+      "name": "FCM 토큰"
+    },
+    {
       "description": "게시글·댓글 좋아요, 게시글 북마크, 북마크-폴더 소속 관리",
       "name": "좋아요·북마크"
     },
@@ -4513,10 +4791,6 @@
     {
       "description": "메신저 미리보기 봇이 읽는 글 주소의 OG 태그",
       "name": "링크 미리보기 HTML"
-    },
-    {
-      "description": "기기 푸시 토큰 등록·해제",
-      "name": "FCM 토큰"
     },
     {
       "description": "댓글·답글 작성·조회·수정·삭제",

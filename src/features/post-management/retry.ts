@@ -5,12 +5,12 @@ import { api, dataOf } from '@/api/client';
 import { NetworkError, SessionEndedError } from '@/api/errors';
 import type { components } from '@/api/openapi.gen';
 
-import { AI_STATUSES_KEY } from './ai-status';
+import { POSTS_KEY } from './posts';
 
 /** 고른 글을 다시 분석하도록 맡긴다. 분석은 서버에서 이어진다. */
 export function useRetryAnalysis({ onSuccess }: { onSuccess: () => void }) {
   const queryClient = useQueryClient();
-  const refreshList = () => queryClient.invalidateQueries({ queryKey: AI_STATUSES_KEY });
+  const refreshStatuses = () => queryClient.invalidateQueries({ queryKey: POSTS_KEY });
 
   return useMutation({
     mutationFn: (postIds: string[]) =>
@@ -19,13 +19,13 @@ export function useRetryAnalysis({ onSuccess }: { onSuccess: () => void }) {
       onSuccess();
       notifyResult(result);
 
-      // 방금 맡긴 글을 또 맡기지 않게 목록이 바뀔 때까지 기다린다
-      return refreshList();
+      // 방금 맡긴 글을 또 맡기지 않게 상태가 바뀔 때까지 기다린다
+      return refreshStatuses();
     },
     onError: (error) => {
       notifyFailure(error);
       // 실패했어도 서버는 처리했을 수 있다. 바로 다시 맡길 수 있게 기다리지는 않는다
-      void refreshList();
+      void refreshStatuses();
     },
   });
 }

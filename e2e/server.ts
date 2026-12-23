@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import type { components } from '../src/api/openapi.gen';
 
 type Account = components['schemas']['AccountResponse'];
-type Post = components['schemas']['PostAIStatusResponse'];
+type Post = components['schemas']['PostAdminResponse'];
 
 const ADMIN: Account = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -14,13 +14,23 @@ const ADMIN: Account = {
   image: null,
 };
 
-const PAGE_SIZE = 10;
 const COUNT_KEYS = {
   FAILED: 'failed',
-  NONE: 'none',
+  SUMMARY_MISSING: 'summaryMissing',
+  NOT_ANALYZED: 'notAnalyzed',
+  UNREACHABLE: 'unreachable',
   STALLED: 'stalled',
   PROCESSING: 'processing',
+  INSUFFICIENT_CONTENT: 'insufficientContent',
+  COMPLETED: 'completed',
 } as const;
+const RETRYABLE: Post['status'][] = [
+  'FAILED',
+  'SUMMARY_MISSING',
+  'NOT_ANALYZED',
+  'UNREACHABLE',
+  'STALLED',
+];
 
 /** 최신 글부터 번호가 붙은 글을 만든다. 상태는 번갈아 준다. */
 export function makePosts(count: number, statuses: Post['status'][] = ['FAILED']): Post[] {
@@ -28,11 +38,47 @@ export function makePosts(count: number, statuses: Post['status'][] = ['FAILED']
     id: `00000000-0000-0000-0001-${String(index + 1).padStart(12, '0')}`,
     title: `글 ${index + 1}`,
     url: `https://blog.example.com/${index + 1}`,
+    nickname: '회원',
     isPrivate: false,
     status: statuses[index % statuses.length] ?? 'FAILED',
+    reason: null,
+    contentLength: null,
+    hasSummary: false,
     createdAt: new Date(Date.UTC(2026, 11, 20) - index * 86_400_000).toISOString(),
     requestedAt: null,
   }));
+}
+
+/** 서버의 목록 조건. ids가 있으면 다른 조건은 보지 않는다. */
+function findPosts(posts: Post[], params: URLSearchParams) {
+  const ids = params.getAll('ids');
+  const statuses = params.getAll('status');
+  const query = params.get('query');
+
+  if (ids.length > 0) {
+    return posts.filter(({ id }) => ids.includes(id));
+  }
+
+  return posts.filter(
+    ({ status, title, nickname, url, id }) =>
+      (query || status !== 'SUMMARIZED_ON_UPLOAD') &&
+      (statuses.length === 0 || statuses.includes(status)) &&
+      (!query ||
+        query.endsWith(`/post/${id}`) ||
+        [title, nickname, url].some((value) => value?.includes(query)))
+  );
+}
+
+function countByStatus(posts: Post[]) {
+  const counts = Object.fromEntries(Object.values(COUNT_KEYS).map((key) => [key, 0]));
+
+  for (const { status } of posts) {
+    if (status !== 'SUMMARIZED_ON_UPLOAD') {
+      counts[COUNT_KEYS[status]] = (counts[COUNT_KEYS[status]] ?? 0) + 1;
+    }
+  }
+
+  return counts;
 }
 
 type FakeServerOptions = {
@@ -40,7 +86,7 @@ type FakeServerOptions = {
   isAdmin?: boolean;
   /** 이미 로그인한 브라우저(쿠키가 있는 상태)로 시작한다 */
   signedIn?: boolean;
-  /** AI 요약이 없는 글. 최신 글부터 적는다 */
+  /** 최신 글부터 적는다 */
   posts?: Post[];
 };
 
@@ -56,6 +102,8 @@ export async function fakeServer(
     validToken: '',
     refreshCount: 0,
     posts,
+    /** 글 목록을 받아 간 요청마다 보낸 조건 */
+    listed: [] as URLSearchParams[],
     /** 다시 맡긴 요청마다 보낸 글 */
     retried: [] as string[][],
   };
@@ -114,26 +162,25 @@ export async function fakeServer(
       return ok(ADMIN);
     }
 
-    if (path === '/admin/post/ai-status') {
+    if (path === '/admin/post') {
       const params = new URL(request.url()).searchParams;
-      const status = params.get('status');
-      const start = Number(params.get('cursor') ?? 0);
-      const matched = state.posts.filter((post) => !status || post.status === status);
-      const counts = { failed: 0, none: 0, stalled: 0, processing: 0 };
+      const found = findPosts(state.posts, params);
+      const size = Number(params.get('size') ?? 10);
+      const start = (Number(params.get('page') ?? 1) - 1) * size;
 
-      state.posts.forEach((post) => (counts[COUNT_KEYS[post.status]] += 1));
+      state.listed.push(params);
 
       return ok({
-        content: matched.slice(start, start + PAGE_SIZE),
-        nextCursor: start + PAGE_SIZE < matched.length ? String(start + PAGE_SIZE) : null,
-        counts,
+        content: found.slice(start, start + size),
+        totalCount: found.length,
+        counts: countByStatus(state.posts),
       });
     }
 
     if (path === '/admin/post/ai-analysis') {
       const { postIds } = request.postDataJSON() as { postIds: string[] };
       const requestedIds = postIds.filter((id) =>
-        state.posts.some((post) => post.id === id && post.status !== 'PROCESSING')
+        state.posts.some((post) => post.id === id && RETRYABLE.includes(post.status))
       );
 
       state.retried.push(postIds);
@@ -151,6 +198,12 @@ export async function fakeServer(
     state,
     expireToken: () => {
       state.validToken = '';
+    },
+    /** 맡긴 분석이 끝난 것처럼 글을 바꾼다 */
+    updatePost: (title: string, changes: Partial<Post>) => {
+      state.posts = state.posts.map((post) =>
+        post.title === title ? { ...post, ...changes } : post
+      );
     },
   };
 }
