@@ -1,0 +1,24 @@
+node_modules
+dist
+coverage
+*.log
+*.local
+.DS_Store
+*.tsbuildinfo
+
+# 환경변수
+.env
+.env.*
+!.env.example
+
+# Playwright
+test-results/
+playwright-report/
+
+# 라우터 플러그인 임시 파일
+.tanstack/
+
+# Claude Code
+.claude/worktrees/
+.claude/browser-artifacts/
+.playwright-mcp/
