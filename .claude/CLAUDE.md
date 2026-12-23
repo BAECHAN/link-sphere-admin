@@ -32,8 +32,10 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 
 ## 아키텍처
 
-- `src/routes`: 주소마다 파일 하나(TanStack Router 파일 기반). 데이터 확인과 이동만 하고, 화면은 `features`에서 가져온다.
-- `src/features/<기능>`: 그 기능의 화면, 훅, 조회를 한 폴더에 둔다. 다른 기능의 안쪽 파일을 가져다 쓰지 않는다.
+- `src/routes`: 주소마다 파일 하나(TanStack Router 파일 기반). 데이터 확인과 이동만 하고, 화면은 `features`와 `layout`에서 가져온다.
+- `src/features/<기능>`: 그 기능의 화면, 훅, 조회를 한 폴더에 둔다. 다른 기능의 안쪽 파일을 가져다 쓰지 않는다. 어기면
+  린트(`no-restricted-imports`)가 막는다.
+- `src/layout`: 화면 틀(메뉴, 오류 화면). 여러 기능의 조립은 여기나 `src/routes`에서 한다.
 - `src/api`: 서버 스펙 사본, 생성 타입, 요청 코드.
 
 관리자 화면은 `src/routes/_admin/` 아래에 둔다. `_admin.tsx`의 `beforeLoad`가 로그인했는지 보고,

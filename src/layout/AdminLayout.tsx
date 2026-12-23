@@ -1,4 +1,5 @@
 import { Link } from '@tanstack/react-router';
+import { PenLine } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import type { Account } from '@/features/auth/account';
@@ -13,8 +14,8 @@ type AdminLayoutProps = {
 export function AdminLayout({ account, children }: AdminLayoutProps) {
   return (
     <div className="min-h-svh md:flex">
-      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-stroke-neutral-weak bg-bg-layer-default px-4 py-3 md:h-svh md:w-60 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-6 md:border-r md:border-b-0 md:p-4">
-        <Link to="/" className="font-bold md:px-3 md:py-1">
+      <header className="sticky top-0 z-10 flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-stroke-neutral-weak bg-bg-layer-basement px-4 py-3 md:h-svh md:w-60 md:shrink-0 md:flex-col md:flex-nowrap md:items-stretch md:gap-6 md:border-r md:border-b-0 md:p-4">
+        <Link to="/" className="font-bold md:px-4 md:py-1">
           LinkSphere 관리자
         </Link>
         <nav aria-label="주 메뉴" className="order-last w-full md:order-none">
@@ -22,14 +23,15 @@ export function AdminLayout({ account, children }: AdminLayoutProps) {
             <li>
               <Link
                 to="/posts"
-                className="block rounded-md px-3 py-2 text-fg-neutral-muted hover:bg-bg-transparent-pressed aria-[current=page]:bg-bg-transparent-pressed aria-[current=page]:text-fg-neutral"
+                className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-fg-neutral-muted hover:bg-bg-transparent-pressed aria-[current=page]:bg-bg-transparent-pressed aria-[current=page]:text-fg-brand"
               >
+                <PenLine aria-hidden className="size-5 shrink-0" />
                 AI 요약
               </Link>
             </li>
           </ul>
         </nav>
-        <div className="ml-auto flex min-w-0 items-center gap-3 md:mt-auto md:ml-0 md:justify-between md:px-3">
+        <div className="ml-auto flex min-w-0 items-center gap-3 md:mt-auto md:ml-0 md:justify-between md:px-4">
           <span className="truncate text-sm text-fg-neutral-muted">
             {account.nickname ?? account.email}
           </span>

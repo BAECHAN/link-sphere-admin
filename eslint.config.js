@@ -38,5 +38,22 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/features/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^(\\.\\./|@/(features|layout|routes)/)',
+              message:
+                '기능은 다른 기능이나 화면 틀을 가져다 쓰지 않는다. 여러 기능의 조립은 src/layout이나 src/routes에서 한다.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   { files: ['scripts/**', '*.config.{js,ts}'], languageOptions: { globals: { ...globals.node } } }
 );

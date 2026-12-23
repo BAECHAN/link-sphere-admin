@@ -4,7 +4,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { createRouter, type RouterHistory } from '@tanstack/react-router';
 
 import { type SessionEndReason, setSessionEndListener } from '@/api/session';
-import { ErrorScreen, NotFoundScreen } from '@/features/layout/StatusScreen';
+import { ErrorScreen, NotFoundScreen } from '@/layout/StatusScreen';
 
 import { routeTree } from './routeTree.gen';
 
