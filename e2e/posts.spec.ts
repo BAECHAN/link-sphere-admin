@@ -380,3 +380,36 @@ test('좁은 폰에서도 탭이 화면 밖으로 나가지 않는다', async ({
   await expect(tab(page, /^재분석 가능 120$/)).toBeInViewport({ ratio: 1 });
   await expect(tab(page, /^분석 완료 0$/)).toBeInViewport({ ratio: 1 });
 });
+
+test('표는 어느 폭에서도 화면 밖으로 넘치지 않고 제목이 보인다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(3) });
+  await page.goto('/posts');
+  await expect(rows(page)).toHaveCount(3);
+
+  for (const width of [320, 393, 768, 850, 1023, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+
+    const [documentWidth, titleWidth] = await page.evaluate(() => [
+      document.documentElement.scrollWidth,
+      document.querySelector('tbody label')?.getBoundingClientRect().width,
+    ]);
+
+    expect.soft(documentWidth, `${width}px에서 문서의 폭`).toBeLessThanOrEqual(width);
+    expect.soft(titleWidth, `${width}px에서 제목의 폭`).toBeGreaterThanOrEqual(150);
+    // 칸이 다 들어가는 폭부터 상태와 날짜를 칸으로 나눈다
+    await expect
+      .soft(page.getByRole('columnheader', { name: '올린 날' }))
+      .toBeVisible({ visible: width >= 1024 });
+  }
+});
+
+test('메뉴가 옆에 있는 좁은 화면에서도 고른 글의 버튼을 누를 수 있다', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 900 });
+  await fakeServer(page, { signedIn: true, posts: makePosts(3) });
+  await page.goto('/posts');
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+
+  await expect(page.getByRole('button', { name: '고르기 취소' })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('button', { name: '다시 분석하기' })).toBeInViewport({ ratio: 1 });
+  await expectAccessible(page);
+});
