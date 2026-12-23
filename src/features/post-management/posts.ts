@@ -1,5 +1,12 @@
 import { toast } from '@baechan/ui/lib/toast/toast';
-import { keepPreviousData, queryOptions, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { api, dataOf } from '@/api/client';
 import { SessionEndedError } from '@/api/errors';
@@ -17,17 +24,37 @@ const CHECK_INTERVAL_MS = 5_000;
 export const POSTS_KEY = ['posts'];
 
 /**
+ * 글 한 쪽을 읽고, 이 목록을 연 시각을 기억해 다른 쪽을 읽을 때 돌려보낸다. 그래야 그사이 다시 맡긴 글이 목록에 남아 다음 쪽에서
+ * 글을 건너뛰지 않는다. 탭이나 검색어를 바꾸거나 새로고침하면 새 목록이다.
+ */
+export function usePosts(search: PostSearch) {
+  const list = JSON.stringify([search.tab, search.status, search.q]);
+  const [opened, setOpened] = useState<{ list: string; at?: string }>({ list });
+  const openedAt = opened.list === list ? opened.at : undefined;
+  const query = useQuery(postsQuery(search, openedAt));
+  const latest = query.data && !query.isPlaceholderData ? query.data.openedAt : openedAt;
+
+  // 렌더 중에 고쳐 다음 요청 전에 반영한다(https://react.dev/reference/react/useState#storing-information-from-previous-renders)
+  if (opened.list !== list || opened.at !== latest) {
+    setOpened({ list, at: latest });
+  }
+
+  return query;
+}
+
+/**
  * 조건에 맞는 글 한 쪽. 처음 받은 뒤로는 그 글들의 상태만 새로 받는다. 다시 맡긴 글이 조건에서 벗어나도 그 자리에서 결과를
  * 보여 주기 위해서다. 목록을 처음부터 다시 받는 것은 [useRefreshPosts]가 한다.
  */
-export const postsQuery = (search: PostSearch) =>
+const postsQuery = (search: PostSearch, openedAt?: string) =>
+  // eslint-disable-next-line @tanstack/query/exhaustive-deps -- openedAt은 첫 응답에서 정해진다. 키에 넣으면 받은 목록을 바로 다시 받는다
   queryOptions({
     queryKey: [...POSTS_KEY, search],
     queryFn: async ({ client, queryKey, signal }): Promise<PostPage> => {
       const shown = client.getQueryData<PostPage>(queryKey);
 
       if (!shown || shown.content.length === 0) {
-        return fetchPage(search, signal);
+        return fetchPage(search, { openedAt, signal });
       }
 
       const { content, counts } = await fetchPosts(
@@ -72,10 +99,13 @@ export function useRefreshPosts() {
   });
 }
 
-function fetchPage({ tab, status, q, page }: PostSearch, signal?: AbortSignal) {
+function fetchPage(
+  { tab, status, q, page }: PostSearch,
+  { openedAt, signal }: { openedAt?: string; signal?: AbortSignal } = {}
+) {
   const statuses = status ? [status] : tab && TABS[tab].statuses;
 
-  return fetchPosts({ status: statuses, query: q, page, size: PAGE_SIZE }, signal);
+  return fetchPosts({ status: statuses, query: q, page, size: PAGE_SIZE, openedAt }, signal);
 }
 
 type PostsParams = NonNullable<paths['/admin/post']['get']['parameters']['query']>;

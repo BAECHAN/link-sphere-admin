@@ -39,6 +39,7 @@ const pageOf = (content: Post[], totalCount = content.length): PostPage => ({
     insufficientContent: 0,
     completed: 0,
   },
+  openedAt: '2026-12-24T00:00:00Z',
 });
 
 const listOf = (count: number) =>
