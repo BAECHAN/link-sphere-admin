@@ -54,15 +54,19 @@ function findPosts(posts: Post[], params: URLSearchParams) {
   const ids = params.getAll('ids');
   const statuses = params.getAll('status');
   const query = params.get('query');
+  const openedAt = params.get('openedAt');
 
   if (ids.length > 0) {
     return posts.filter(({ id }) => ids.includes(id));
   }
 
   return posts.filter(
-    ({ status, title, nickname, url, id }) =>
+    ({ status, title, nickname, url, id, requestedAt }) =>
       (query || status !== 'SUMMARIZED_ON_UPLOAD') &&
-      (statuses.length === 0 || statuses.includes(status)) &&
+      (statuses.length === 0 ||
+        statuses.includes(status) ||
+        // 목록을 연 뒤에 다시 맡긴 글은 남긴다
+        Boolean(!query && openedAt && requestedAt && requestedAt >= openedAt)) &&
       (!query ||
         query.endsWith(`/post/${id}`) ||
         [title, nickname, url].some((value) => value?.includes(query)))
@@ -174,6 +178,7 @@ export async function fakeServer(
         content: found.slice(start, start + size),
         totalCount: found.length,
         counts: countByStatus(state.posts),
+        openedAt: params.get('openedAt') ?? new Date().toISOString(),
       });
     }
 
@@ -185,7 +190,9 @@ export async function fakeServer(
 
       state.retried.push(postIds);
       state.posts = state.posts.map((post) =>
-        requestedIds.includes(post.id) ? { ...post, status: 'PROCESSING' } : post
+        requestedIds.includes(post.id)
+          ? { ...post, status: 'PROCESSING', requestedAt: new Date().toISOString() }
+          : post
       );
 
       return ok({ requestedIds, skippedIds: postIds.filter((id) => !requestedIds.includes(id)) });

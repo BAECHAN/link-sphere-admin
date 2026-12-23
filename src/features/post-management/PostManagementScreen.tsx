@@ -3,14 +3,13 @@ import { CenteredSpinner } from '@baechan/ui/elements/CenteredSpinner';
 import { EmptyState } from '@baechan/ui/elements/EmptyState';
 import { ErrorState } from '@baechan/ui/elements/ErrorState';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
-import { useQuery } from '@tanstack/react-query';
 import { RotateCw } from 'lucide-react';
 import { useEffect, useEffectEvent } from 'react';
 
 import { Pagination } from './Pagination';
 import { type PostSearch, TABS } from './post-search';
 import { PostFilter } from './PostFilter';
-import { PAGE_SIZE, postsQuery, useRefreshPosts } from './posts';
+import { PAGE_SIZE, usePosts, useRefreshPosts } from './posts';
 import { PostSearchForm } from './PostSearchForm';
 import { PostTable } from './PostTable';
 import { STATUS_INFO } from './status';
@@ -22,7 +21,7 @@ type PostManagementScreenProps = {
 };
 
 export function PostManagementScreen({ search, onSearchChange }: PostManagementScreenProps) {
-  const { data, isError, isPending, isPlaceholderData, refetch } = useQuery(postsQuery(search));
+  const { data, isError, isPending, isPlaceholderData, refetch } = usePosts(search);
   const refresh = useRefreshPosts();
   const { q, page = 1 } = search;
   const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / PAGE_SIZE));

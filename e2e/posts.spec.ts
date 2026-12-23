@@ -72,6 +72,39 @@ test('맡긴 글은 걸러 보던 자리에서 처리 중을 거쳐 결과로 �
   await expect(page.getByText('분석 실패 상태인 글이 없어요.')).toBeVisible();
 });
 
+test('맡긴 뒤 다음 쪽으로 가도 글을 건너뛰지 않고, 새로고침하면 맡긴 글이 빠진다', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(23) });
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 10')).toContainText('처리 중');
+
+  await pageButton(page, '다음 쪽').click();
+  await expect(page).toHaveURL('/posts?tab=retryable&page=2');
+  await expect(row(page, '글 11')).toBeVisible();
+  await expect(row(page, '글 20')).toBeVisible();
+
+  // 앞쪽으로 돌아가면 맡긴 글이 그대로 있다
+  await page.goBack();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+  await expect(row(page, '글 10')).toContainText('처리 중');
+
+  await pageButton(page, '3 쪽').click();
+  await expect(rows(page)).toHaveCount(3);
+  await expect(row(page, '글 23')).toBeVisible();
+
+  // 목록을 새로 열어 13건이 남았다. 3쪽은 없어져 마지막 쪽을 보여 준다
+  await page.getByRole('button', { name: '새로고침' }).click();
+  await expect(page).toHaveURL('/posts?tab=retryable&page=2');
+  await expect(row(page, '글 21')).toBeVisible();
+  await expect(rows(page)).toHaveCount(3);
+  await pageButton(page, '이전 쪽').click();
+  await expect(row(page, '글 11')).toBeVisible();
+  await expect(row(page, '글 1')).toHaveCount(0);
+});
+
 test('다른 탭에 다녀오면 상태가 바뀐 글은 목록에서 빠진다', async ({ page }) => {
   await fakeServer(page, { signedIn: true, posts: makePosts(2) });
   await page.goto('/posts?tab=retryable');
@@ -186,6 +219,47 @@ test('쪽을 옮기면 주소에 남고 골라 둔 글은 풀린다', async ({ p
   await page.goto('/posts?page=99');
   await expect(page).toHaveURL('/posts?page=3');
   await expect(rows(page)).toHaveCount(3);
+});
+
+test('쪽 번호는 넓은 화면에서 11칸, 좁은 화면에서 7칸이고 화면 밖으로 넘치지 않는다', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(1_200) });
+
+  const nav = page.getByRole('navigation', { name: '쪽 이동' });
+
+  for (const [width, slots] of [
+    [320, 7],
+    [393, 7],
+    [768, 7],
+    [1023, 7],
+    [1024, 11],
+    [1280, 11],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+
+    for (const current of [1, 60, 120]) {
+      await page.goto(`/posts?page=${current}`);
+      await expect(pageButton(page, `${current} 쪽`)).toHaveAttribute('aria-current', 'page');
+      // 줄임표는 버튼이 아니다. 앞뒤 화살표 두 개를 더한다
+      await expect(nav.getByRole('button')).toHaveCount(slots + 2 - (current === 60 ? 2 : 1));
+
+      await nav.scrollIntoViewIfNeeded();
+      await expect(pageButton(page, '이전 쪽')).toBeInViewport({ ratio: 1 });
+      await expect(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+    }
+  }
+});
+
+test('키보드로 쪽 번호를 누르면 번호 줄이 바뀌어도 초점이 그 번호에 남는다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(200) });
+  await page.goto('/posts');
+  await pageButton(page, '5 쪽').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/posts?page=5');
+  await expect(row(page, '글 41')).toBeVisible();
+  await expect(pageButton(page, '5 쪽')).toHaveAttribute('aria-current', 'page');
+  await expect(pageButton(page, '5 쪽')).toBeFocused();
 });
 
 test('탭과 상태를 고르면 주소에 남아 뒤로 가기와 새로고침에도 이어진다', async ({ page }) => {
