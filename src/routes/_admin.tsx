@@ -3,7 +3,7 @@ import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { hasSession } from '@/api/session';
 import { accountQuery } from '@/features/auth/account';
 import { logoutIfIdle, useIdleLogout } from '@/features/auth/idle-logout';
-import { AdminLayout } from '@/features/layout/AdminLayout';
+import { AdminLayout } from '@/layout/AdminLayout';
 
 export const Route = createFileRoute('/_admin')({
   beforeLoad: async ({ context, location }) => {
