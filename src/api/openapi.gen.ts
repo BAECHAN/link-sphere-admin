@@ -44,26 +44,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/post/ai-status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * AI 요약이 없는 글 조회
-         * @description 분석에 실패했거나(FAILED), 읽을 본문이 없었거나(NONE), 1시간 넘게 끝나지 않았거나(STALLED), 처리 중인(PROCESSING) 글을 최신 글부터 cursor·size 로 이어 읽는다. status 를 주면 그 상태만 준다. counts 는 status 와 상관없는 상태별 전체 수다. 다른 회원의 비공개 글은 title 과 url 이 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(잘못된 cursor) · 400 INVALID_PATH_VARIABLE(모르는 status)
-         */
-        get: operations["getAIStatuses"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/auth/account": {
         parameters: {
             query?: never;
@@ -1285,13 +1265,6 @@ export interface components {
             status: number;
             timestamp: string;
         };
-        ApiResponsePostAIStatusPageResponse: {
-            data: components["schemas"]["PostAIStatusPageResponse"];
-            message: string;
-            /** Format: int32 */
-            status: number;
-            timestamp: string;
-        };
         ApiResponsePostAdminPageResponse: {
             data: components["schemas"]["PostAdminPageResponse"];
             message: string;
@@ -1544,34 +1517,6 @@ export interface components {
             requestedIds: string[];
             skippedIds: string[];
         };
-        PostAIStatusCounts: {
-            /** Format: int64 */
-            failed: number;
-            /** Format: int64 */
-            none: number;
-            /** Format: int64 */
-            processing: number;
-            /** Format: int64 */
-            stalled: number;
-        };
-        PostAIStatusPageResponse: {
-            content: components["schemas"]["PostAIStatusResponse"][];
-            counts: components["schemas"]["PostAIStatusCounts"];
-            nextCursor?: string | null;
-        };
-        PostAIStatusResponse: {
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: uuid */
-            id: string;
-            isPrivate: boolean;
-            /** Format: date-time */
-            requestedAt?: string | null;
-            /** @enum {string} */
-            status: "FAILED" | "NONE" | "STALLED" | "PROCESSING";
-            title?: string | null;
-            url?: string | null;
-        };
         PostAdminPageResponse: {
             content: components["schemas"]["PostAdminResponse"][];
             counts: components["schemas"]["PostAdminStatusCounts"];
@@ -1790,30 +1735,6 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostAIRetryResponse"];
-                };
-            };
-        };
-    };
-    getAIStatuses: {
-        parameters: {
-            query?: {
-                status?: "FAILED" | "NONE" | "STALLED" | "PROCESSING";
-                cursor?: string;
-                size?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "*/*": components["schemas"]["ApiResponsePostAIStatusPageResponse"];
                 };
             };
         };
