@@ -3,6 +3,8 @@ name: CI
 on:
   pull_request:
   workflow_dispatch:
+  # 배포가 같은 검사를 먼저 돌린다(deploy.yml)
+  workflow_call:
 
 permissions:
   contents: read
@@ -33,6 +35,10 @@ jobs:
       - run: pnpm test
 
       - run: pnpm build
+
+      - run: pnpm exec playwright install --with-deps chromium
+
+      - run: pnpm test:e2e
 
       - name: 생성 파일 최신성 확인
         # 스펙 사본과 라우트 폴더로 다시 만든 결과가 커밋된 것과 같은지 본다. 라우트 목록은 위 빌드가 다시 만든다.

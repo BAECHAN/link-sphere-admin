@@ -1,0 +1,91 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'index.html'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'vite.config.ts'
+      - 'tsconfig*.json'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://admin.linksphere.click
+
+jobs:
+  check:
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # AWS가 이 워크플로를 알아보는 데 쓴다. 저장된 AWS 키는 없다
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'pnpm'
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: 빌드
+        run: |
+          pnpm build
+          printf '{"sha":"%s"}' "$GITHUB_SHA" > dist/version.json
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: us-east-1
+
+      - name: 업로드
+        # 옛 자산은 지우지 않는다. 배포 전에 열어 둔 화면이 나눠진 파일을 뒤늦게 받아 갈 수 있다.
+        # 새 자산이 모두 올라간 뒤에 index.html을 바꾼다.
+        env:
+          BUCKET: ${{ secrets.S3_BUCKET_NAME }}
+        run: |
+          aws s3 sync dist/assets "s3://$BUCKET/assets" --cache-control 'public, max-age=31536000, immutable'
+          aws s3 cp dist/index.html "s3://$BUCKET/index.html" --cache-control 'no-cache'
+          aws s3 cp dist/version.json "s3://$BUCKET/version.json" --cache-control 'no-store'
+
+      - name: 캐시 비우기
+        env:
+          DISTRIBUTION_ID: ${{ secrets.CLOUDFRONT_DISTRIBUTION_ID }}
+        run: aws cloudfront create-invalidation --distribution-id "$DISTRIBUTION_ID" --paths '/*'
+
+      - name: 반영 확인
+        run: |
+          for attempt in $(seq 1 12); do
+            live="$(curl -fsS "$SITE_URL/version.json" | jq -r .sha || true)"
+
+            # 화면 주소도 새 index.html을 주는지 본다
+            if [ "$live" = "$GITHUB_SHA" ] && curl -fsS "$SITE_URL/login" | cmp - dist/index.html; then
+              echo "반영됨: $live"
+              exit 0
+            fi
+
+            echo "($attempt/12) 지금 올라간 버전: ${live:-없음}"
+            sleep 10
+          done
+
+          echo '::error::새 화면이 반영되지 않았다'
+          exit 1

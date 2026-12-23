@@ -15,7 +15,7 @@ export interface paths {
         put?: never;
         /**
          * AI 분석 다시 요청
-         * @description 고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. 실패했거나 본문이 없었거나 멈춘 글만 맡기고(requestedIds), 이미 처리 중이거나 분석이 끝났거나 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자가 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)
+         * @description 고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. 실패했거나 본문이 없었거나 멈춘 글만 맡기고(requestedIds), 이미 처리 중이거나 분석이 끝났거나 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)
          */
         post: operations["retryAIAnalysis"];
         delete?: never;
@@ -33,7 +33,7 @@ export interface paths {
         };
         /**
          * AI 요약이 없는 글 조회
-         * @description 분석에 실패했거나(FAILED), 읽을 본문이 없었거나(NONE), 1시간 넘게 끝나지 않았거나(STALLED), 처리 중인(PROCESSING) 글을 최신 글부터 cursor·size 로 이어 읽는다. status 를 주면 그 상태만 준다. counts 는 status 와 상관없는 상태별 전체 수다. 다른 회원의 비공개 글은 title 과 url 이 null 이다. 실패: 403 ACCESS_DENIED(관리자가 아님) · 400 INVALID_INPUT(잘못된 cursor) · 400 INVALID_PATH_VARIABLE(모르는 status)
+         * @description 분석에 실패했거나(FAILED), 읽을 본문이 없었거나(NONE), 1시간 넘게 끝나지 않았거나(STALLED), 처리 중인(PROCESSING) 글을 최신 글부터 cursor·size 로 이어 읽는다. status 를 주면 그 상태만 준다. counts 는 status 와 상관없는 상태별 전체 수다. 다른 회원의 비공개 글은 title 과 url 이 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(잘못된 cursor) · 400 INVALID_PATH_VARIABLE(모르는 status)
          */
         get: operations["getAIStatuses"];
         put?: never;
@@ -126,6 +126,66 @@ export interface paths {
          * @description 현재 비밀번호 확인 후 변경한다. 성공하면 이 기기를 포함한 모든 세션이 폐기되고 이 기기에는 새 세션이 발급된다(쿠키도 새로 세팅됨) - 다른 기기는 재로그인이 필요하다. 실패: 400 INVALID_INPUT · 400 WEAK_PASSWORD(추측하기 쉬운 비밀번호) · 401 INVALID_CREDENTIALS(현재 비밀번호 불일치) · 403 ACCESS_DENIED(데모 계정처럼 이 권한이 없는 역할) · 429 PASSWORD_LOCKED(변경과 탈퇴를 합쳐 현재 비밀번호를 이어서 5번 틀림, 메일로 재설정해야 풀림)
          */
         patch: operations["changePassword"];
+        trace?: never;
+    };
+    "/auth/admin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 관리자 로그인
+         * @description accessToken(5분)은 본문으로, 갱신용 토큰(35분)은 HttpOnly·Secure·SameSite=Lax 쿠키로 내려간다. 관리자가 아니거나 탈퇴를 신청한 회원은 비밀번호가 맞아도 틀린 것과 같은 응답을 받는다(탈퇴 신청은 취소되지 않는다). 틀린 횟수는 일반 로그인과 따로 센다. 실패: 401 INVALID_CREDENTIALS(failedAttempts번째로 실패) · 429 PASSWORD_LOCKED(이어서 5번 실패, 메일로 재설정해야 풀림) · 429 RATE_LIMIT_EXCEEDED(같은 IP의 실패가 많음, 일반 로그인과 합쳐서 셈)
+         */
+        post: operations["login_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 관리자 로그아웃
+         * @description 이 기기의 관리자 로그인만 끝내고 쿠키를 만료시킨다. 일반 사이트의 로그인은 그대로다. 쿠키가 없거나 이미 무효해도 200을 반환한다.
+         */
+        post: operations["logout_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auth/admin/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 관리자 액세스 토큰 갱신
+         * @description 요청 본문이 아니라 관리자 사이트의 쿠키를 읽는다. 갱신하면 쿠키가 다시 35분을 가고, 로그인한 때부터 8시간이 지나면 다시 로그인해야 한다. 일반 사이트의 토큰은 받지 않는다. 나머지는 POST /auth/refresh와 같다. 실패: 401 MISSING_REFRESH_TOKEN(쿠키 없음) · 401 INVALID_REFRESH_TOKEN(만료·위조·이미 소비됨·관리자가 아니게 됨) · 409 SESSION_MISMATCH(X-Access-Token의 회원이 쿠키의 회원과 다름)
+         */
+        post: operations["refresh_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/auth/email-availability": {
@@ -858,6 +918,26 @@ export interface paths {
         patch: operations["updatePost"];
         trace?: never;
     };
+    "/post/{id}/memo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 나만 보는 메모 저장
+         * @description 이 글에 적은 내 메모를 통째로 바꾼다(멱등). 내 글이 아니어도 볼 수 있는 글이면 적을 수 있고, 적은 사람의 응답에만 실린다. 빈 글자를 보내면 지운다 — 지울 때는 글 공개 여부를 확인하지 않는다. data 는 {"memo": "저장된 메모"} 형태이고 지웠으면 null 이다. 실패: 404 POST_NOT_FOUND(없거나 볼 수 없는 글) · 400 INVALID_INPUT(200자 초과)
+         */
+        put: operations["updateMemo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/post/{id}/view": {
         parameters: {
             query?: never;
@@ -1042,8 +1122,18 @@ export interface components {
             nickname?: string | null;
             role: string;
         };
+        AdminTokenResponse: {
+            accessToken: string;
+        };
         ApiResponseAccountResponse: {
             data: components["schemas"]["AccountResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
+        ApiResponseAdminTokenResponse: {
+            data: components["schemas"]["AdminTokenResponse"];
             message: string;
             /** Format: int32 */
             status: number;
@@ -1191,6 +1281,13 @@ export interface components {
         };
         ApiResponsePostLikeResponse: {
             data: components["schemas"]["PostLikeResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
+        ApiResponsePostMemoResponse: {
+            data: components["schemas"]["PostMemoResponse"];
             message: string;
             /** Format: int32 */
             status: number;
@@ -1468,6 +1565,12 @@ export interface components {
             /** Format: int32 */
             likeCount: number;
         };
+        PostMemoResponse: {
+            memo?: string | null;
+        };
+        PostMemoUpdateRequest: {
+            memo: string;
+        };
         PostPageResponse: {
             content: components["schemas"]["PostResponse"][];
             correctedSearch?: string | null;
@@ -1729,6 +1832,76 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseTokenResponse"];
+                };
+            };
+        };
+    };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminTokenResponse"];
+                };
+            };
+        };
+    };
+    logout_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: {
+                "__Host-adminRefreshToken"?: string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    refresh_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-Access-Token"?: string;
+            };
+            path?: never;
+            cookie: {
+                "__Host-adminRefreshToken": string;
+            };
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAdminTokenResponse"];
                 };
             };
         };
@@ -2766,6 +2939,32 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostResponse"];
+                };
+            };
+        };
+    };
+    updateMemo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostMemoUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePostMemoResponse"];
                 };
             };
         };
