@@ -1,0 +1,131 @@
+import { Button } from '@baechan/ui/atoms/button';
+import { CenteredSpinner } from '@baechan/ui/elements/CenteredSpinner';
+import { EmptyState } from '@baechan/ui/elements/EmptyState';
+import { ErrorState } from '@baechan/ui/elements/ErrorState';
+import { cn } from '@baechan/ui/lib/tailwind/utils';
+import { useQuery } from '@tanstack/react-query';
+import { RotateCw } from 'lucide-react';
+import { useEffect, useEffectEvent } from 'react';
+
+import { Pagination } from './Pagination';
+import { type PostSearch, TABS } from './post-search';
+import { PostFilter } from './PostFilter';
+import { PAGE_SIZE, postsQuery, useRefreshPosts } from './posts';
+import { PostSearchForm } from './PostSearchForm';
+import { PostTable } from './PostTable';
+import { STATUS_INFO } from './status';
+
+type PostManagementScreenProps = {
+  search: PostSearch;
+  /** replace가 true면 지금 히스토리 칸을 바꾼다 */
+  onSearchChange: (search: PostSearch, options?: { replace: boolean }) => void;
+};
+
+export function PostManagementScreen({ search, onSearchChange }: PostManagementScreenProps) {
+  const { data, isError, isPending, isPlaceholderData, refetch } = useQuery(postsQuery(search));
+  const refresh = useRefreshPosts();
+  const { q, page = 1 } = search;
+  const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / PAGE_SIZE));
+  // 글이 줄었거나 주소를 고쳐 없는 쪽을 열었다
+  const isPastEnd = data !== undefined && !isPlaceholderData && page > lastPage;
+  // 옮겨 갈 목록을 받는 동안 보여 줄 앞 목록이 없다
+  const hasNothingToShow =
+    isPending || isPastEnd || (isPlaceholderData && data?.content.length === 0);
+  const goToLastPage = useEffectEvent(() =>
+    onSearchChange({ ...search, page: lastPage }, { replace: true })
+  );
+
+  useEffect(() => {
+    if (isPastEnd) {
+      goToLastPage();
+    }
+  }, [isPastEnd]);
+
+  return (
+    // 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 목록 끝이 가리지 않게 그만큼 비워 둔다
+    <div className="mx-auto max-w-5xl max-md:pb-20">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-screen-title">글 관리</h1>
+          <p className="mt-1 text-sm text-fg-neutral-muted">
+            AI 요약에 문제가 있는 글이에요. 다른 글은 검색해서 찾을 수 있어요.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          size="icon-sm"
+          aria-label="새로고침"
+          // 아직 받은 목록이 없으면 그 요청을 다시 보낸다
+          onClick={() => (data && !isPlaceholderData ? refresh.mutate(search) : void refetch())}
+        >
+          <RotateCw
+            aria-hidden
+            className={cn(
+              (isPending || isPlaceholderData || refresh.isPending) && 'motion-safe:animate-spin'
+            )}
+          />
+        </Button>
+      </div>
+      <PostSearchForm query={q} onSearch={(next) => onSearchChange({ q: next })} />
+      {q ? (
+        <p role="status" className="my-4 text-sm">
+          <b className="break-all">‘{q}’</b>{' '}
+          {data && !isPlaceholderData ? (
+            <>
+              검색 결과 {data.totalCount}건{' '}
+              <span className="text-fg-neutral-muted">· 요약이 잘된 글도 함께 나와요</span>
+            </>
+          ) : (
+            !isError && '찾는 중이에요'
+          )}
+        </p>
+      ) : (
+        <PostFilter selected={search} counts={data?.counts} onSelect={onSearchChange} />
+      )}
+      {!data && isError && (
+        <ErrorState>
+          <p>목록을 불러오지 못했어요.</p>
+          <Button variant="outline" className="mt-4" onClick={() => void refetch()}>
+            다시 시도
+          </Button>
+        </ErrorState>
+      )}
+      {hasNothingToShow && (
+        <div className="h-60">
+          <CenteredSpinner />
+        </div>
+      )}
+      {data?.content.length === 0 && !hasNothingToShow && (
+        <EmptyState className="rounded-lg border border-stroke-neutral-weak bg-bg-layer-default">
+          {emptyMessage(search)}
+        </EmptyState>
+      )}
+      {data && data.content.length > 0 && (
+        // key: 탭이나 쪽을 옮기면 골라 둔 것을 비운다
+        <PostTable key={JSON.stringify(search)} posts={data.content} disabled={isPlaceholderData} />
+      )}
+      {data && data.totalCount > 0 && !isPastEnd && (
+        <Pagination
+          // 다음 쪽을 받는 동안에는 앞 목록의 쪽 수다. 지금 쪽이 그보다 뒤면 거기까지는 있는 것으로 보인다
+          last={Math.max(lastPage, page)}
+          current={page}
+          onSelect={(next) => onSearchChange({ ...search, page: next })}
+        />
+      )}
+    </div>
+  );
+}
+
+function emptyMessage({ q, tab, status }: PostSearch) {
+  if (q) {
+    return '찾는 글이 없어요.';
+  }
+
+  if (status) {
+    return `${STATUS_INFO[status].label} 상태인 글이 없어요.`;
+  }
+
+  return tab
+    ? `‘${TABS[tab].label}’에 해당하는 글이 없어요.`
+    : 'AI 요약에 문제가 있는 글이 없어요.';
+}

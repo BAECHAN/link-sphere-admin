@@ -23,8 +23,7 @@ export function MenuLinks({ replace, onClick }: MenuLinksProps) {
             onClick={onClick}
             className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-fg-neutral-muted hover:bg-bg-transparent-pressed aria-[current=page]:bg-bg-transparent-pressed aria-[current=page]:text-fg-brand"
           >
-            <PenLine aria-hidden className="size-5 shrink-0" />
-            AI 요약
+            <PenLine aria-hidden className="size-5 shrink-0" />글 관리
           </Link>
         </li>
       </ul>

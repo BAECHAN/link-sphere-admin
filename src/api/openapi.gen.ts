@@ -4,6 +4,26 @@
  */
 
 export interface paths {
+    "/admin/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 글 목록 조회
+         * @description 최신 글부터 page(1부터)·size(최대 50)로 읽는다. status 를 여러 개 주면 그 상태들만 준다. status 와 query 가 모두 없으면 올릴 때 요약된 글(SUMMARIZED_ON_UPLOAD)을 뺀다. query 는 글 주소, 제목, 원문 링크, 닉네임으로 찾는다. ids(최대 50개)를 주면 다른 조건과 상관없이 그 글들만 준다. counts 는 조건과 상관없는 상태별 전체 수다. 다른 회원의 비공개 글은 글 주소로만 찾아지고 title·url·nickname 이 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(ids 가 50개를 넘음) · 400 INVALID_PATH_VARIABLE(모르는 status 나 잘못된 형식)
+         */
+        get: operations["getPosts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/post/ai-analysis": {
         parameters: {
             query?: never;
@@ -15,7 +35,7 @@ export interface paths {
         put?: never;
         /**
          * AI 분석 다시 요청
-         * @description 고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. 실패했거나 본문이 없었거나 멈춘 글만 맡기고(requestedIds), 이미 처리 중이거나 분석이 끝났거나 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)
+         * @description 고른 글(1~10개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. GET /admin/post 의 status 가 FAILED·SUMMARY_MISSING·NOT_ANALYZED·UNREACHABLE·STALLED 인 글만 맡기고(requestedIds), 나머지와 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 10개를 넘음)
          */
         post: operations["retryAIAnalysis"];
         delete?: never;
@@ -1272,6 +1292,13 @@ export interface components {
             status: number;
             timestamp: string;
         };
+        ApiResponsePostAdminPageResponse: {
+            data: components["schemas"]["PostAdminPageResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
         ApiResponsePostBookmarkResponse: {
             data: components["schemas"]["PostBookmarkResponse"];
             message: string;
@@ -1545,6 +1572,49 @@ export interface components {
             title?: string | null;
             url?: string | null;
         };
+        PostAdminPageResponse: {
+            content: components["schemas"]["PostAdminResponse"][];
+            counts: components["schemas"]["PostAdminStatusCounts"];
+            /** Format: int64 */
+            totalCount: number;
+        };
+        PostAdminResponse: {
+            /** Format: int32 */
+            contentLength?: number | null;
+            /** Format: date-time */
+            createdAt: string;
+            hasSummary: boolean;
+            /** Format: uuid */
+            id: string;
+            isPrivate: boolean;
+            nickname?: string | null;
+            /** @enum {string|null} */
+            reason?: "SITE_BLOCKED" | "SITE_TIMEOUT" | "PAGE_NOT_FOUND" | "SITE_ERROR" | "CONTENT_TOO_SHORT" | "SUMMARY_EMPTY" | "AI_QUOTA_EXCEEDED" | "AI_REFUSED" | "AI_TRUNCATED" | "AI_ERROR" | null;
+            /** Format: date-time */
+            requestedAt?: string | null;
+            /** @enum {string} */
+            status: "FAILED" | "SUMMARY_MISSING" | "NOT_ANALYZED" | "UNREACHABLE" | "STALLED" | "PROCESSING" | "INSUFFICIENT_CONTENT" | "COMPLETED" | "SUMMARIZED_ON_UPLOAD";
+            title?: string | null;
+            url?: string | null;
+        };
+        PostAdminStatusCounts: {
+            /** Format: int64 */
+            completed: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            insufficientContent: number;
+            /** Format: int64 */
+            notAnalyzed: number;
+            /** Format: int64 */
+            processing: number;
+            /** Format: int64 */
+            stalled: number;
+            /** Format: int64 */
+            summaryMissing: number;
+            /** Format: int64 */
+            unreachable: number;
+        };
         PostBookmarkResponse: {
             folderIds: string[];
             isBookmarked: boolean;
@@ -1674,6 +1744,32 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPosts: {
+        parameters: {
+            query?: {
+                status?: ("FAILED" | "SUMMARY_MISSING" | "NOT_ANALYZED" | "UNREACHABLE" | "STALLED" | "PROCESSING" | "INSUFFICIENT_CONTENT" | "COMPLETED" | "SUMMARIZED_ON_UPLOAD")[];
+                query?: string;
+                ids?: string[];
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePostAdminPageResponse"];
+                };
+            };
+        };
+    };
     retryAIAnalysis: {
         parameters: {
             query?: never;

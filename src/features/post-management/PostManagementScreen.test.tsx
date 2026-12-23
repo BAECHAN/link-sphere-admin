@@ -9,50 +9,73 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { startSession } from '@/api/session';
 
-import type { PostAIStatusPage } from './ai-status';
-import { PostAnalysisScreen } from './PostAnalysisScreen';
+import type { PostSearch } from './post-search';
+import { PostManagementScreen } from './PostManagementScreen';
+import type { PostPage } from './posts';
+import type { Post } from './status';
 
-const post = (id: number): PostAIStatusPage['content'][number] => ({
+const makePost = (id: number, changes: Partial<Post> = {}): Post => ({
   id: String(id),
   title: `글 ${id}`,
   url: `https://blog.example.com/${id}`,
+  nickname: '회원',
   isPrivate: false,
   status: 'FAILED',
+  hasSummary: false,
   createdAt: '2026-12-01T00:00:00Z',
+  ...changes,
 });
 
-const listOf = (count: number, nextCursor: string | null = null): PostAIStatusPage => ({
-  content: Array.from({ length: count }, (_, index) => post(index + 1)),
-  nextCursor,
-  counts: { failed: count, none: 0, stalled: 0, processing: 0 },
+const pageOf = (content: Post[], totalCount = content.length): PostPage => ({
+  content,
+  totalCount,
+  counts: {
+    failed: totalCount,
+    summaryMissing: 0,
+    notAnalyzed: 0,
+    unreachable: 0,
+    stalled: 0,
+    processing: 0,
+    insufficientContent: 0,
+    completed: 0,
+  },
 });
+
+const listOf = (count: number) =>
+  pageOf(Array.from({ length: count }, (_, index) => makePost(index + 1)));
 
 const ok = (data: unknown) => new Response(JSON.stringify({ data }));
 
 type Reply = () => Response | Promise<Response>;
-type Replies = { list?: Reply; retry?: Reply };
+type Options = { list?: Reply; retry?: Reply; search?: PostSearch };
 
 const noReply = () => new Promise<Response>(() => {});
 
-function renderScreen({ list = () => ok(listOf(2)), retry = () => ok({}) }: Replies) {
+function renderScreen({ list = () => ok(listOf(2)), retry = () => ok({}), search = {} }: Options) {
+  const onSearchChange = vi.fn();
   const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async (request) =>
     request.method === 'POST' ? retry() : list()
   );
 
   startSession('token');
   vi.stubGlobal('fetch', fetchMock);
-  render(
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const screenWith = (current: PostSearch) => (
     <UiTextsProvider texts={KO_UI_TEXTS}>
-      <QueryClientProvider
-        client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
-      >
-        <PostAnalysisScreen onStatusChange={() => {}} />
+      <QueryClientProvider client={queryClient}>
+        <PostManagementScreen search={current} onSearchChange={onSearchChange} />
         <Toaster />
       </QueryClientProvider>
     </UiTextsProvider>
   );
+  const { rerender } = render(screenWith(search));
 
-  return { fetchMock, user: userEvent.setup() };
+  return {
+    fetchMock,
+    onSearchChange,
+    changeSearch: (next: PostSearch) => rerender(screenWith(next)),
+    user: userEvent.setup(),
+  };
 }
 
 afterEach(() => {
@@ -153,16 +176,50 @@ it('실패하면 목록을 다 받기 전에도 다시 맡길 수 있다', async
   expect(await screen.findByRole('button', { name: '다시 분석하기' })).toBeEnabled();
 });
 
-it('목록을 새로 받는 동안에는 더 보기를 누를 수 없다', async () => {
-  let list: Reply = () => ok(listOf(1, 'next'));
-  const { user } = renderScreen({ list: () => list() });
+it('새로고침에 실패하면 알리고 보던 목록과 고른 글을 남긴다', async () => {
+  let failing = false;
+  const { user } = renderScreen({
+    list: () => (failing ? new Response('{}', { status: 500 }) : ok(listOf(2))),
+  });
 
-  expect(await screen.findByRole('button', { name: '더 보기' })).toBeEnabled();
-
-  // 이때 다음 쪽을 받으면 새로 받던 것이 취소되고 앞쪽은 옛 내용으로 남는다
-  list = noReply;
+  await user.click(await screen.findByRole('checkbox', { name: '글 1' }));
+  failing = true;
   await user.click(screen.getByRole('button', { name: '새로고침' }));
-  expect(screen.getByRole('button', { name: '더 보기' })).toBeDisabled();
+
+  await vi.waitFor(() =>
+    expect(document.body).toHaveTextContent('새로고침하지 못했어요. 잠시 뒤 다시 시도해 주세요.')
+  );
+  expect(screen.getByRole('checkbox', { name: '글 1' })).toBeChecked();
+});
+
+it('빈 목록에서 다른 탭으로 옮기면 다 받기 전에는 글이 없다고 하지 않는다', async () => {
+  let list: Reply = () => ok(pageOf([]));
+  const { changeSearch } = renderScreen({ list: () => list(), search: { tab: 'done' } });
+
+  expect(await screen.findByText('‘분석 완료’에 해당하는 글이 없어요.')).toBeInTheDocument();
+
+  list = noReply;
+  changeSearch({ tab: 'retryable' });
+  expect(document.body).not.toHaveTextContent('글이 없어요');
+});
+
+it('빈 검색칸에서 Enter를 눌러도 보던 탭을 떠나지 않는다', async () => {
+  const { onSearchChange, user } = renderScreen({ search: { tab: 'retryable' } });
+
+  await user.type(await screen.findByRole('textbox', { name: '글 검색' }), '{Enter}');
+  expect(onSearchChange).not.toHaveBeenCalled();
+});
+
+it('없는 쪽을 열면 마지막 쪽으로 옮긴다', async () => {
+  const { onSearchChange } = renderScreen({
+    list: () => ok(pageOf([], 12)),
+    search: { tab: 'retryable', page: 9 },
+  });
+
+  await vi.waitFor(() =>
+    expect(onSearchChange).toHaveBeenCalledWith({ tab: 'retryable', page: 2 }, { replace: true })
+  );
+  expect(document.body).not.toHaveTextContent('글이 없어요');
 });
 
 it.each(['고르기 취소', '다시 분석하기'])(

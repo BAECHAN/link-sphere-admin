@@ -1,21 +1,21 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 
-import { type AIStatus, toAIStatus } from '@/features/post-analysis/ai-status';
-import { PostAnalysisScreen } from '@/features/post-analysis/PostAnalysisScreen';
+import { toPostSearch } from '@/features/post-management/post-search';
+import { PostManagementScreen } from '@/features/post-management/PostManagementScreen';
 
 export const Route = createFileRoute('/_admin/posts')({
-  validateSearch: (search): { status?: AIStatus } => ({ status: toAIStatus(search.status) }),
+  validateSearch: toPostSearch,
   component: PostsPage,
 });
 
 function PostsPage() {
-  const { status } = Route.useSearch();
+  const search = Route.useSearch();
   const navigate = useNavigate();
 
   return (
-    <PostAnalysisScreen
-      status={status}
-      onStatusChange={(next) => void navigate({ to: '/posts', search: { status: next } })}
+    <PostManagementScreen
+      search={search}
+      onSearchChange={(next, options) => void navigate({ to: '/posts', search: next, ...options })}
     />
   );
 }
