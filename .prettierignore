@@ -1,0 +1,5 @@
+pnpm-lock.yaml
+src/routeTree.gen.ts
+src/api/openapi.gen.ts
+src/api/openapi.json
+docs/plans

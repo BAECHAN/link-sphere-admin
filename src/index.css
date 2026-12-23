@@ -1,0 +1,11 @@
+@import 'tailwindcss';
+@import '@baechan/ui/styles.css';
+
+@layer base {
+  body {
+    @apply bg-bg-layer-basement text-fg-neutral;
+    /* 한글이 어절 가운데서 끊기지 않게 하고, 긴 주소만 예외로 끊는다 */
+    word-break: keep-all;
+    overflow-wrap: break-word;
+  }
+}
