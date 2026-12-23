@@ -7,14 +7,19 @@ import { api } from '@/api/client';
 import { SessionEndedError } from '@/api/errors';
 import { clearSession } from '@/api/session';
 
-export function LogoutButton() {
+type LogoutButtonProps = {
+  /** true면 지금 히스토리 칸을 로그인 화면으로 바꾼다 */
+  replace?: boolean;
+};
+
+export function LogoutButton({ replace }: LogoutButtonProps) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const { mutate: logout, isPending } = useMutation({
     mutationFn: () => api.POST('/auth/admin/logout'),
     onSuccess: async () => {
       clearSession();
-      await navigate({ to: '/login' });
+      await navigate({ to: '/login', replace });
       queryClient.clear();
     },
     onError: (error) => {

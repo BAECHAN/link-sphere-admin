@@ -36,6 +36,7 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 - `src/features/<기능>`: 그 기능의 화면, 훅, 조회를 한 폴더에 둔다. 다른 기능의 안쪽 파일을 가져다 쓰지 않는다. 어기면
   린트(`no-restricted-imports`)가 막는다.
 - `src/layout`: 화면 틀(메뉴, 오류 화면). 여러 기능의 조립은 여기나 `src/routes`에서 한다.
+  메뉴는 `src/layout/menu.tsx` 한 곳에 더하면 데스크톱의 옆 메뉴와 폰의 서랍에 함께 나온다.
 - `src/api`: 서버 스펙 사본, 생성 타입, 요청 코드.
 
 관리자 화면은 `src/routes/_admin/` 아래에 둔다. `_admin.tsx`의 `beforeLoad`가 로그인했는지 보고,

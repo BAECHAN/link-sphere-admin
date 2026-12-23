@@ -9,7 +9,17 @@ async function signIn(page: Page, password = 'correct') {
   await page.getByRole('button', { name: '로그인' }).click();
 }
 
-test('로그인하면 처음 가려던 주소로 돌아간다', async ({ page }) => {
+/** 닉네임과 로그아웃 버튼이 폰에서는 메뉴 안에 있다. */
+async function openMenuOnPhone(page: Page, isMobile: boolean) {
+  if (isMobile) {
+    await page.getByRole('button', { name: '메뉴 열기' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    // 연 클릭이 이어져 눌리지 않게 부품이 막는 시간을 지난다
+    await page.waitForTimeout(500);
+  }
+}
+
+test('로그인하면 처음 가려던 주소로 돌아간다', async ({ page, isMobile }) => {
   await fakeServer(page);
   await page.goto('/posts?status=FAILED');
 
@@ -20,8 +30,13 @@ test('로그인하면 처음 가려던 주소로 돌아간다', async ({ page })
 
   await expect(page).toHaveURL('/posts?status=FAILED');
   await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
-  await expect(page.getByText('관리자', { exact: true })).toBeVisible();
   await expectAccessible(page);
+
+  await openMenuOnPhone(page, isMobile);
+  await expect(page.getByText('관리자', { exact: true }).filter({ visible: true })).toBeVisible();
+
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
 
   // 뒤로 가도 로그인 화면으로 돌아오지 않는다
   await page.goBack();
@@ -95,9 +110,10 @@ test('관리자가 아닌 계정은 비밀번호가 맞아도 로그인되지 �
   await expect(page).toHaveURL('/login');
 });
 
-test('로그아웃하면 새로고침해도 로그인되지 않는다', async ({ page }) => {
+test('로그아웃하면 새로고침해도 로그인되지 않는다', async ({ page, isMobile }) => {
   await fakeServer(page, { signedIn: true });
   await page.goto('/');
+  await openMenuOnPhone(page, isMobile);
   await page.getByRole('button', { name: '로그아웃' }).click();
   await expect(page).toHaveURL('/login');
 
@@ -108,10 +124,12 @@ test('로그아웃하면 새로고침해도 로그인되지 않는다', async ({
 test('연결이 끊긴 채 로그아웃하면 실패했다고 알리고 로그인 상태를 남긴다', async ({
   page,
   context,
+  isMobile,
 }) => {
   await fakeServer(page, { signedIn: true });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
+  await openMenuOnPhone(page, isMobile);
 
   await context.setOffline(true);
   await page.route('**/api/auth/admin/logout', (route) => route.abort('internetdisconnected'));
