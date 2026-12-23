@@ -84,16 +84,16 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                 <span className="sr-only">고르기</span>
               )}
             </th>
-            <th scope="col" className="max-md:rounded-tr-lg">
+            <th scope="col" className="max-lg:rounded-tr-lg">
               글
             </th>
-            <th scope="col" className="w-60 max-md:hidden">
+            <th scope="col" className="w-60 max-lg:hidden">
               AI 요약 상태
             </th>
-            <th scope="col" className="w-28 max-md:hidden">
+            <th scope="col" className="w-28 max-lg:hidden">
               올린 날
             </th>
-            <th scope="col" className="w-36 rounded-tr-lg max-md:hidden">
+            <th scope="col" className="w-36 rounded-tr-lg max-lg:hidden">
               마지막 분석
             </th>
           </tr>
@@ -135,7 +135,7 @@ type PostRowProps = {
 
 function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
   const checkboxId = `post-${post.id}`;
-  const titleClassName = 'line-clamp-2 font-medium md:line-clamp-1';
+  const titleClassName = 'line-clamp-2 font-medium lg:line-clamp-1';
   const uploadedAt = <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>;
   const analyzedAt = post.requestedAt ? (
     <time dateTime={post.requestedAt}>{formatDateTime(post.requestedAt)}</time>
@@ -147,8 +147,8 @@ function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
     <tr
       className={cn(
         'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 not-last:[&>td]:border-b',
-        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 폰에서는 글 칸이 마지막이다
-        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-md:last:[&>td]:nth-2:rounded-br-lg',
+        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 좁은 화면에서는 글 칸이 마지막이다
+        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg',
         // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
         isSelected && '[&>td]:bg-bg-informative-weak [&_.text-fg-neutral-muted]:text-fg-neutral'
       )}
@@ -193,19 +193,19 @@ function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
             )}
           </div>
         )}
-        {/* 폰에서는 나머지 칸을 글 아래로 모은다 */}
-        <div className="mt-2 md:hidden">
+        {/* 좁은 화면에서는 나머지 칸을 글 아래로 모은다. 옆 메뉴가 나오는 폭(md)에서는 메뉴를 빼면 칸이 다 들어가지 않아 lg로 가른다 */}
+        <div className="mt-2 lg:hidden">
           <PostStatus post={post} />
           <p className="mt-1 text-xs text-fg-neutral-muted">
             올린 날 {uploadedAt} · 마지막 분석 {analyzedAt}
           </p>
         </div>
       </td>
-      <td className="pr-3 max-md:hidden">
+      <td className="pr-3 max-lg:hidden">
         <PostStatus post={post} />
       </td>
-      <td className="text-fg-neutral-muted max-md:hidden">{uploadedAt}</td>
-      <td className="text-fg-neutral-muted max-md:hidden">{analyzedAt}</td>
+      <td className="text-fg-neutral-muted max-lg:hidden">{uploadedAt}</td>
+      <td className="text-fg-neutral-muted max-lg:hidden">{analyzedAt}</td>
     </tr>
   );
 }
