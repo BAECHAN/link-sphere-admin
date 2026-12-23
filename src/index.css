@@ -9,3 +9,10 @@
     overflow-wrap: break-word;
   }
 }
+
+/* 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 알림이 막대의 버튼을 덮지 않게 그 위에 띄운다 */
+@media (width < 48rem) {
+  :root {
+    --toast-offset-bottom: 72px;
+  }
+}

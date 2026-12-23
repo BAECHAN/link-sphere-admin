@@ -1,6 +1,6 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 
+import { expectAccessible } from './accessibility';
 import { fakeServer } from './server';
 
 async function signIn(page: Page, password = 'correct') {
@@ -9,32 +9,17 @@ async function signIn(page: Page, password = 'correct') {
   await page.getByRole('button', { name: '로그인' }).click();
 }
 
-async function expectAccessible(page: Page) {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-    await expect(page.locator('html')).toHaveClass(new RegExp(colorScheme));
-    // 색이 바뀌는 도중에 재면 없는 대비 위반이 잡힌다
-    await page.evaluate(() =>
-      Promise.all(document.getAnimations().map(({ finished }) => finished))
-    );
-
-    const { violations } = await new AxeBuilder({ page }).analyze();
-
-    expect(violations.map(({ id, nodes }) => [id, nodes.map(({ html }) => html)])).toEqual([]);
-  }
-}
-
 test('로그인하면 처음 가려던 주소로 돌아간다', async ({ page }) => {
   await fakeServer(page);
-  await page.goto('/?from=mail');
+  await page.goto('/posts?status=FAILED');
 
-  await expect(page).toHaveURL('/login?redirect=%2F%3Ffrom%3Dmail');
+  await expect(page).toHaveURL('/login?redirect=%2Fposts%3Fstatus%3DFAILED');
   await expectAccessible(page);
 
   await signIn(page);
 
-  await expect(page).toHaveURL('/?from=mail');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page).toHaveURL('/posts?status=FAILED');
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
   await expect(page.getByText('관리자', { exact: true })).toBeVisible();
   await expectAccessible(page);
 
@@ -77,24 +62,26 @@ test('로그인한 뒤 계정을 확인하는 동안 로그인 버튼을 다시 
   await expect(page.getByRole('button', { name: '로그인하는 중' })).toBeDisabled({ timeout: 1 });
 
   answer();
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 });
 
-test('다른 사이트로 보내는 주소는 무시하고 홈으로 간다', async ({ page }) => {
+test('다른 사이트로 보내는 주소는 무시하고 첫 화면으로 간다', async ({ page }) => {
   await fakeServer(page);
   await page.goto('/login?redirect=//other.example');
   await signIn(page);
 
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/posts');
 });
 
-test('새로고침해도 로그인이 이어지고, 로그인 화면 주소로 가면 홈으로 보낸다', async ({ page }) => {
+test('새로고침해도 로그인이 이어지고, 로그인 화면 주소로 가면 첫 화면으로 보낸다', async ({
+  page,
+}) => {
   await fakeServer(page, { signedIn: true });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await page.goto('/login');
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/posts');
 });
 
 test('관리자가 아닌 계정은 비밀번호가 맞아도 로그인되지 않는다', async ({ page }) => {
@@ -124,7 +111,7 @@ test('연결이 끊긴 채 로그아웃하면 실패했다고 알리고 로그�
 }) => {
   await fakeServer(page, { signedIn: true });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await context.setOffline(true);
   await page.route('**/api/auth/admin/logout', (route) => route.abort('internetdisconnected'));
@@ -147,7 +134,7 @@ test('토큰이 만료되면 새로 받아 이어 간다', async ({ page }) => {
   });
   await page.goto('/');
 
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
   expect(server.state.refreshCount).toBe(2);
 });
 
@@ -185,7 +172,7 @@ test('서버가 늦으면 기다리는 표시를, 실패하면 다시 시도 버
 
   failing = false;
   await page.getByRole('button', { name: '다시 시도' }).click();
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
   expect(server.state.refreshCount).toBe(1);
 });
 
@@ -196,20 +183,20 @@ test('30분 동안 쓰지 않으면 로그아웃하고, 다시 로그인하면 �
 
   const server = await fakeServer(page, { signedIn: true });
 
-  await page.goto('/?from=mail');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await page.goto('/posts?status=FAILED');
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await page.clock.fastForward('29:00');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await page.clock.fastForward('01:00');
   await expect(page.getByText('30분 동안 쓰지 않아 로그아웃했어요.')).toBeVisible();
-  await expect(page).toHaveURL('/login?redirect=%2F%3Ffrom%3Dmail');
+  await expect(page).toHaveURL('/login?redirect=%2Fposts%3Fstatus%3DFAILED');
   await expect.poll(() => server.state.cookie).toBe(false);
 
   await signIn(page);
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
-  await expect(page).toHaveURL('/?from=mail');
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
+  await expect(page).toHaveURL('/posts?status=FAILED');
 });
 
 test('누르거나 입력하면 30분을 처음부터 다시 세고 로그인을 이어 간다', async ({ page }) => {
@@ -218,10 +205,10 @@ test('누르거나 입력하면 30분을 처음부터 다시 세고 로그인을
   const server = await fakeServer(page, { signedIn: true });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await page.clock.fastForward('29:00');
-  await page.getByRole('heading', { name: '홈' }).click();
+  await page.getByRole('heading', { name: 'AI 요약' }).click();
   await expect.poll(() => server.state.refreshCount).toBe(2);
 
   await page.clock.fastForward('29:00');
@@ -230,7 +217,7 @@ test('누르거나 입력하면 30분을 처음부터 다시 세고 로그인을
     await page.keyboard.press('Shift');
     expect(server.state.refreshCount).toBe(3);
   }).toPass();
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 });
 
 test('한 탭에서 쓰는 동안 다른 탭은 로그아웃하지 않는다', async ({ context }) => {
@@ -241,19 +228,19 @@ test('한 탭에서 쓰는 동안 다른 탭은 로그아웃하지 않는다', a
 
   for (const page of [used, unused]) {
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
   }
 
   await context.clock.fastForward('29:00');
-  await used.getByRole('heading', { name: '홈' }).click();
+  await used.getByRole('heading', { name: 'AI 요약' }).click();
   await context.clock.fastForward('29:00');
-  await expect(unused.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(unused.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   // 탭마다 가짜 시계가 조금씩 어긋난다. 검사 간격인 10초를 더 보낸다
   await context.clock.fastForward('01:10');
 
   for (const page of [used, unused]) {
-    await expect(page).toHaveURL('/login');
+    await expect(page).toHaveURL('/login?redirect=%2Fposts');
   }
 });
 
@@ -261,7 +248,7 @@ test('30분이 지난 뒤의 첫 조작은 로그인을 되살리지 않는다',
   const server = await fakeServer(page, { signedIn: true });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   // 컴퓨터가 잠들었다 깬 직후처럼, 타이머가 돌기 전에 시간만 지난 상황이다
   await page.evaluate(() => {
@@ -269,7 +256,7 @@ test('30분이 지난 뒤의 첫 조작은 로그인을 되살리지 않는다',
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Shift' }));
   });
 
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/login?redirect=%2Fposts');
   expect(server.state.refreshCount).toBe(1);
 });
 
@@ -279,15 +266,15 @@ test('로그인한 지 8시간이 지나면 쓰는 중이어도 다시 로그인
   const server = await fakeServer(page, { signedIn: true });
 
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   // 8시간이 지나면 서버가 갱신을 거절한다
   server.state.cookie = false;
   await page.clock.fastForward('05:00');
-  await page.getByRole('heading', { name: '홈' }).click();
+  await page.getByRole('heading', { name: 'AI 요약' }).click();
 
   await expect(page.getByText('로그인이 만료됐어요. 다시 로그인해 주세요.')).toBeVisible();
-  await expect(page).toHaveURL('/login');
+  await expect(page).toHaveURL('/login?redirect=%2Fposts');
 });
 
 test('30분이 지난 뒤 다시 열면 화면을 보여 주지 않고 로그인 화면으로 보낸다', async ({ page }) => {
@@ -313,11 +300,11 @@ test('연결이 끊긴 채 30분이 지나도 보던 화면을 남기지 않는�
   await page.clock.install();
   await fakeServer(page, { signedIn: true });
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: '홈' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toBeVisible();
 
   await context.setOffline(true);
   await page.route('**/api/auth/admin/logout', (route) => route.abort('internetdisconnected'));
   await page.clock.fastForward('30:10');
 
-  await expect(page.getByRole('heading', { name: '홈' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'AI 요약' })).toHaveCount(0);
 });
