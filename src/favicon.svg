@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="112" fill="#fff" />
+  <path transform="translate(-28 0)" d="M136 64H376A24 24 0 0 1 400 88V432A16 16 0 0 1 373 443L256 330L139 443A16 16 0 0 1 112 432V88A24 24 0 0 1 136 64Z" />
+  <circle cx="376" cy="376" r="136" fill="#fff" />
+  <!-- @baechan/ui의 bg-informative-solid(라이트) 값 -->
+  <circle cx="376" cy="376" r="104" fill="#1e6aff" />
+</svg>
