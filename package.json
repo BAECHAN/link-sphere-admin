@@ -18,6 +18,7 @@
     "check": "pnpm type-check && pnpm lint && pnpm format:check",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:e2e": "playwright test",
     "codegen:fetch": "node scripts/fetch-openapi.js",
     "codegen": "openapi-typescript src/api/openapi.json -o src/api/openapi.gen.ts"
   },
@@ -26,13 +27,16 @@
     "@tanstack/react-query": "5.108.9",
     "@tanstack/react-router": "1.171.0",
     "next-themes": "0.4.6",
+    "openapi-fetch": "0.17.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-hook-form": "7.94.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
     "@babel/core": "8.1.9",
     "@eslint/js": "9.39.5",
+    "@playwright/test": "1.66.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@stylistic/eslint-plugin": "6.1.0",
     "@tailwindcss/vite": "4.3.5",

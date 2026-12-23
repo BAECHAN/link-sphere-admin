@@ -9,17 +9,24 @@ Link-Sphere의 관리자 사이트다. 서버와 DB는 `link-sphere_BE_NEW`, AWS
 
 ## Critical Rules
 
-- **Never** 화면에서 역할을 확인한 것을 권한 검사로 여기지 않는다 → 화면의 역할 확인은 안내일 뿐이다. 새 관리자 API는 서버에
+- **Never** 화면에서 역할을 확인해 막지 않는다 → 관리자인지는 서버가 로그인할 때와 요청마다 확인한다. 새 관리자 API는 서버에
   `@PreAuthorize`가 있는지 먼저 본다.
+- **Never** 관리자가 아닌 계정의 로그인 실패를 따로 알리지 않는다 → 다르게 알리면 그 비밀번호가 맞다는 것이 드러난다. 서버도 같은
+  응답을 준다.
+- **Never** 회원용 로그인 API(`/auth/login`, `/auth/refresh`, `/auth/logout`)를 부르지 않는다 → `/auth/admin/*`을 쓴다. 회원용
+  로그인으로는 관리자 API가 403이다.
 - **Never** 계정 ID, 배포 ID, 버킷 이름, 토큰을 파일에 적지 않는다(공개 레포다) → GitHub Secrets에 둔다.
 - **Never** `@baechan/ui` 부품을 이 레포에서 베끼거나 덮어쓰지 않는다 → FE 레포에서 고쳐 npm에 올린 뒤 버전을 올린다.
 - **Never** 손으로 적은 응답 타입을 쓰지 않는다 → `src/api/openapi.gen.ts`에서 가져온다. 서버가 바뀌면
   `pnpm codegen:fetch && pnpm codegen`을 돌려 두 파일을 함께 커밋한다.
+- **Never** `fetch`나 토큰을 화면 코드에서 직접 다루지 않는다 → 요청은 `src/api/client.ts`의 `api`로만 보낸다. 토큰 헤더, 본문 해시,
+  한 번만 도는 토큰 갱신이 `src/api/session.ts`에 모여 있다. 갱신을 겹쳐 부르면 서버가 세션을 끊는다.
+- **Never** e2e나 스크린샷을 운영 서버에 붙여 돌리지 않는다 → `e2e/server.ts`처럼 `/api`를 흉내 낸다.
 - **Never** `useMemo`·`useCallback`·`memo`를 습관으로 넣지 않는다 → React Compiler가 켜져 있다. 필요하면 잰 값을 근거로 남긴다.
 
 ## 작업 후 검증
 
-CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm test` 3. `pnpm build` 4. `pnpm codegen` 뒤 `git status`에 바뀐 생성 파일이 없는지 본다.
+CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm test` 3. `pnpm build` 4. `pnpm test:e2e` 5. `pnpm codegen` 뒤 `git status`에 바뀐 생성 파일이 없는지 본다.
 
 `pnpm build`와 `pnpm dev`는 `src/routes`를 읽어 `src/routeTree.gen.ts`를 다시 만든다. 라우트를 바꿨으면 함께 커밋한다.
 
@@ -28,6 +35,17 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 - `src/routes`: 주소마다 파일 하나(TanStack Router 파일 기반). 데이터 확인과 이동만 하고, 화면은 `features`에서 가져온다.
 - `src/features/<기능>`: 그 기능의 화면, 훅, 조회를 한 폴더에 둔다. 다른 기능의 안쪽 파일을 가져다 쓰지 않는다.
 - `src/api`: 서버 스펙 사본, 생성 타입, 요청 코드.
+
+관리자 화면은 `src/routes/_admin/` 아래에 둔다. `_admin.tsx`의 `beforeLoad`가 로그인했는지 보고,
+`useIdleLogout`이 30분 동안 쓰지 않으면 로그아웃한다. 로그인의 규칙과 이유는 `docs/plans/2026-12-23-admin-login.md`에 있다.
+
+알고 남겨 둔 것: 쿠키는 탭끼리 하나다. 다른 탭에서 다른 계정으로 로그인한 뒤 옛 탭에서 로그아웃을 누르면 새 계정이 로그아웃된다.
+
+## 배포
+
+`main`에 병합하면 `deploy.yml`이 돈다. 그 실행이 success인지 본 뒤에 "배포됨"이라고 한다. 버킷, 배포, 역할은 `link-sphere-infra`의
+관리자 사이트 스택이 만들고, 이름은 GitHub Secrets(`AWS_ROLE_ARN`, `S3_BUCKET_NAME`, `CLOUDFRONT_DISTRIBUTION_ID`)에 있다. 화면
+파일은 버지니아(`us-east-1`), 서버는 도쿄에 있다.
 
 ## 명령
 
