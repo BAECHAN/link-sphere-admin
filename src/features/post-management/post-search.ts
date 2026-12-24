@@ -1,12 +1,14 @@
 import type { ListedStatus } from './status';
 
-export type TabId = 'retryable' | 'blocked' | 'done';
+export type TabId = 'retryable' | 'held' | 'blocked' | 'done';
 
 export const TABS: Record<TabId, { label: string; statuses: ListedStatus[] }> = {
   retryable: {
     label: '재분석 가능',
-    statuses: ['FAILED', 'SUMMARY_MISSING', 'NOT_ANALYZED', 'UNREACHABLE', 'STALLED'],
+    statuses: ['FAILED', 'SUMMARY_MISSING', 'NOT_ANALYZED', 'STALLED'],
   },
+  // 또 돌려도 링크가 안 열리기 쉽다. 사이트가 접속을 풀 수 있어 다시 돌리는 것은 막지 않는다
+  held: { label: '재분석 보류', statuses: ['UNREACHABLE'] },
   blocked: { label: '재분석 불가', statuses: ['PROCESSING', 'INSUFFICIENT_CONTENT'] },
   done: { label: '분석 완료', statuses: ['COMPLETED'] },
 };

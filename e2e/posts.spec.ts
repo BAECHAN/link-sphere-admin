@@ -141,6 +141,38 @@ test('다른 탭에 다녀오면 상태가 바뀐 글은 목록에서 빠진다'
   await expect(row(page, '글 1')).toHaveCount(0);
 });
 
+test('다시 돌려도 링크를 못 연 글은 보류 탭에 모이고, 거기서 또 돌릴 수 있다', async ({ page }) => {
+  await page.clock.install();
+
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(2) });
+
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+
+  server.updatePost('글 1', { status: 'UNREACHABLE', reason: 'SITE_BLOCKED' });
+  await page.clock.runFor(5_000);
+  await expect(row(page, '글 1')).toContainText('접속 실패');
+  await expect(tab(page, /^재분석 가능 1$/)).toBeVisible();
+
+  await tab(page, /^재분석 보류 1$/).click();
+  await expect(page).toHaveURL('/posts?tab=held');
+  await expect(rows(page)).toHaveCount(1);
+  await expect(row(page, '글 1')).toContainText('사이트가 접속을 막았어요');
+  await expectAccessible(page);
+
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+  expect(server.state.retried).toHaveLength(2);
+
+  server.updatePost('글 1', { status: 'COMPLETED', reason: null, hasSummary: true });
+  await page.clock.runFor(5_000);
+  await expect(tab(page, /^재분석 보류 0$/)).toBeVisible();
+  await expect(tab(page, /^분석 완료 1$/)).toBeVisible();
+});
+
 test('돌릴 수 없는 글에는 체크박스가 없고 링크는 열린다', async ({ page, context }) => {
   await fakeServer(page, {
     signedIn: true,
