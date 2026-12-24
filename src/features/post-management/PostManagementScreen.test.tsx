@@ -134,6 +134,28 @@ it.each([
   expect(fetchMock.mock.calls.filter(([{ method }]) => method === 'POST')).toHaveLength(1);
 });
 
+it('맡긴 뒤 바뀐 상태를 받지 못하면 맡기기는 됐다고 알린다', async () => {
+  let failing = false;
+  const { user } = renderScreen({
+    list: () => (failing ? new Response('{}', { status: 500 }) : ok(listOf(2))),
+    retry: () => {
+      failing = true;
+
+      return ok({ requestedIds: ['1'], skippedIds: [] });
+    },
+  });
+
+  await user.click(await screen.findByRole('checkbox', { name: '글 1' }));
+  await user.click(screen.getByRole('button', { name: '다시 분석하기' }));
+
+  await vi.waitFor(() =>
+    expect(document.body).toHaveTextContent(
+      '요청은 처리됐지만 바뀐 상태를 불러오지 못했어요. 새로고침해 주세요.'
+    )
+  );
+  expect(document.body).not.toHaveTextContent('다시 분석하지 못했어요');
+});
+
 it('목록을 받지 못하면 알리고 다시 시도하게 한다', async () => {
   let failing = true;
   const { user } = renderScreen({

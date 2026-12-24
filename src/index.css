@@ -1,18 +1,14 @@
 @import 'tailwindcss';
 @import '@baechan/ui/styles.css';
 
+/* 화면을 창 높이에 맞추고 안쪽만 스크롤한다. 폰은 눕혀도 페이지를 스크롤한다 */
+@custom-variant fit-height (@media (width >= 48rem) and (height >= 500px));
+
 @layer base {
   body {
     @apply bg-bg-layer-basement text-fg-neutral;
     /* 한글이 어절 가운데서 끊기지 않게 하고, 긴 주소만 예외로 끊는다 */
     word-break: keep-all;
     overflow-wrap: break-word;
-  }
-}
-
-/* 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 알림이 막대의 버튼을 덮지 않게 그 위에 띄운다 */
-@media (width < 48rem) {
-  :root {
-    --toast-offset-bottom: 72px;
   }
 }

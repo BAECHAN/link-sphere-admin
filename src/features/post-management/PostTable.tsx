@@ -23,21 +23,39 @@ export function PostTable({ posts, disabled }: PostTableProps) {
   // 목록에서 사라졌거나 돌릴 수 없게 된 글은 뺀다. 보이지 않는 글을 함께 맡기지 않는다
   const selectedIds = checkedIds.filter((id) => selectable.some((post) => post.id === id));
   const isLocked = disabled || retry.isPending;
+  const select = (ids: string[]) => {
+    setCheckedIds(ids);
+    // 새로 고르기 시작하면 앞서 맡긴 결과는 다시 읽어 주지 않는다
+    retry.reset();
+  };
   const tableRef = useRef<HTMLTableElement>(null);
   // 막대의 버튼은 누르면 막대와 함께 사라진다. 키보드 초점을 잃지 않게 표로 옮긴다
   const focusTable = () => tableRef.current?.focus({ preventScroll: true });
 
   return (
-    <div className={cn('relative transition-opacity', disabled && 'opacity-60')}>
+    <div
+      // 쪽을 옮기면 첫 줄부터 보이게 src/router.tsx가 이 이름으로 찾는다
+      data-scroll-restoration-id="post-table"
+      className={cn(
+        'relative rounded-lg border border-stroke-neutral-weak bg-bg-layer-default transition-opacity',
+        // 창에 다 들어가지 않으면 이 안에서만 스크롤한다. 초점이 옮겨 간 줄이 머리줄에 가리지 않게 그 높이를 비운다
+        'fit-height:min-h-0 fit-height:scroll-pt-12 fit-height:overflow-y-auto lg:fit-height:scroll-pt-10',
+        disabled && 'opacity-60'
+      )}
+    >
       <p role="status" className="sr-only">
-        {selectedIds.length > 0 && `${selectedIds.length}건 골랐어요`}
+        {selectedIds.length > 0
+          ? `${selectedIds.length}건 골랐어요`
+          : // 줄이 바뀐 것을 볼 수 없는 사람에게 읽어 준다. 건너뛴 글이 있으면 알림이 읽어 준다
+            retry.data?.skippedIds.length === 0 &&
+            `${retry.data.requestedIds.length}건을 다시 분석하고 있어요.`}
       </p>
       {selectedIds.length > 0 && (
         // 폰에서는 화면 아래에 붙고, 넓은 화면에서는 머리줄을 덮는다. 높이를 차지하지 않아 고를 때 표가 밀리지 않는다
         <div
           role="group"
           aria-label="고른 글"
-          className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-stroke-neutral-weak bg-bg-layer-floating p-3 md:sticky md:top-0 md:bottom-auto md:-mb-12 md:ml-12 md:h-12 md:rounded-tr-lg md:border-r md:bg-bg-neutral-weak md:py-0 md:pr-3 md:pl-0"
+          className="fixed inset-x-0 bottom-0 z-20 flex items-center gap-2 border-t border-stroke-neutral-weak bg-bg-layer-floating p-3 md:sticky md:top-0 md:bottom-auto md:-mb-12 md:ml-12 md:h-12 md:rounded-tr-lg md:bg-bg-neutral-weak md:py-0 md:pr-3 md:pl-0 lg:-mb-10 lg:h-10"
         >
           <p className="flex-1 text-sm font-medium">{selectedIds.length}건 골랐어요</p>
           <Button
@@ -45,7 +63,7 @@ export function PostTable({ posts, disabled }: PostTableProps) {
             size="sm"
             disabled={isLocked}
             onClick={() => {
-              setCheckedIds([]);
+              select([]);
               focusTable();
             }}
           >
@@ -67,10 +85,10 @@ export function PostTable({ posts, disabled }: PostTableProps) {
         ref={tableRef}
         tabIndex={-1}
         aria-label="글 목록"
-        className="w-full table-fixed border-separate border-spacing-0 rounded-lg border border-stroke-neutral-weak bg-bg-layer-default text-sm"
+        className="w-full table-fixed border-separate border-spacing-0 text-sm"
       >
         <thead className="text-left text-xs text-fg-neutral-muted md:sticky md:top-0 md:z-10">
-          <tr className="[&>th]:h-12 [&>th]:border-b [&>th]:border-stroke-neutral-weak [&>th]:bg-bg-neutral-weak [&>th]:font-normal">
+          <tr className="[&>th]:h-12 lg:[&>th]:h-10 [&>th]:border-b [&>th]:border-stroke-neutral-weak [&>th]:bg-bg-neutral-weak [&>th]:font-normal">
             <th scope="col" className="w-12 rounded-tl-lg pl-4">
               {selectable.length > 0 ? (
                 <Checkbox
@@ -78,7 +96,7 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                   className="block"
                   checked={headerState(selectedIds.length, selectable.length)}
                   disabled={isLocked}
-                  onCheckedChange={() => setCheckedIds(toggleAll(posts, selectedIds))}
+                  onCheckedChange={() => select(toggleAll(posts, selectedIds))}
                 />
               ) : (
                 <span className="sr-only">고르기</span>
@@ -108,7 +126,7 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                 post={post}
                 isSelected={isSelected}
                 disabled={isLocked}
-                onToggle={() => setCheckedIds(toggleOne(selectedIds, post.id))}
+                onToggle={() => select(toggleOne(selectedIds, post.id))}
               />
             );
           })}
@@ -146,7 +164,7 @@ function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
   return (
     <tr
       className={cn(
-        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 not-last:[&>td]:border-b',
+        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5 not-last:[&>td]:border-b',
         // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 좁은 화면에서는 글 칸이 마지막이다
         'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg',
         // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
@@ -218,7 +236,7 @@ function PostStatus({ post }: { post: Post }) {
       <Badge variant="secondary" tone={tone}>
         {label}
       </Badge>
-      <p className="mt-1 text-xs text-fg-neutral-muted">{describeReason(post)}</p>
+      <p className="mt-1 lg:mt-0.5 text-xs text-fg-neutral-muted">{describeReason(post)}</p>
     </>
   );
 }
