@@ -4,6 +4,7 @@ import type { components } from '@/api/openapi.gen';
 
 export type Post = components['schemas']['PostAdminResponse'];
 export type PostStatus = Post['status'];
+export type AnalysisLog = Post['analysisLogs'][number];
 export type PostCounts = components['schemas']['PostAdminStatusCounts'];
 /** 목록에 나오는 상태. 글을 올릴 때 요약된 글은 검색했을 때만 나온다 */
 export type ListedStatus = Exclude<PostStatus, 'SUMMARIZED_ON_UPLOAD'>;
@@ -60,7 +61,30 @@ export function describeReason(post: Post) {
     : reason;
 }
 
-function reasonOf(post: Post) {
+/** 무엇 때문에 분석했는지 */
+export const TRIGGER_LABELS: Record<AnalysisLog['trigger'], string> = {
+  UPLOAD: '글을 올릴 때',
+  EDIT: '회원이 글을 고침',
+  ADMIN: '관리자가 다시 돌림',
+};
+
+/** 분석 한 번이 어떻게 끝났는지 한 줄로 알린다. 글이 아니라 그 분석의 결과다. */
+export function describeLog(log: AnalysisLog, isLatest: boolean) {
+  switch (log.status) {
+    case 'COMPLETED':
+      return '요약을 만들었어요';
+    case 'NOT_ANALYZED':
+      return savedReason(log) ?? '본문을 못 읽었어요';
+    case 'STALLED':
+      return isLatest ? reasonOf(log) : '끝나기 전에 다시 맡겼어요';
+    default:
+      return reasonOf(log);
+  }
+}
+
+type Outcome = Pick<Post, 'status' | 'reason' | 'contentLength'>;
+
+function reasonOf(post: Outcome) {
   switch (post.status) {
     case 'SUMMARY_MISSING':
       return 'AI가 요약을 비워 두고 끝냈어요';
@@ -81,7 +105,7 @@ function reasonOf(post: Post) {
   }
 }
 
-function savedReason({ reason, contentLength }: Post) {
+function savedReason({ reason, contentLength }: Outcome) {
   switch (reason) {
     case 'SITE_BLOCKED':
       return '사이트가 접속을 막았어요';

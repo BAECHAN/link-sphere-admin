@@ -1,7 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
-import { fakeServer, makePosts } from './server';
+import { fakeServer, makePosts, type Post } from './server';
 
 const tab = (page: Page, name: RegExp) =>
   page.getByRole('group', { name: '묶음' }).getByRole('button', { name });
@@ -15,6 +15,23 @@ const pageButton = (page: Page, name: string) =>
 const selected = (page: Page) => page.getByRole('group', { name: '고른 글' });
 const notices = (page: Page) => page.locator('[data-sonner-toast]');
 const searchBox = (page: Page) => page.getByRole('textbox', { name: '글 검색' });
+const historyButton = (page: Page, title: string) =>
+  row(page, title).getByRole('button', { name: /^기록 \d+건$/ });
+const histories = (page: Page) => page.getByRole('list', { name: '분석 기록' });
+
+const UPLOAD_FAILED: Post['analysisLogs'][number] = {
+  status: 'FAILED',
+  reason: 'AI_QUOTA_EXCEEDED',
+  trigger: 'UPLOAD',
+  requestedAt: '2026-12-20T00:05:00Z',
+};
+const EDIT_STALLED: Post['analysisLogs'][number] = {
+  status: 'STALLED',
+  trigger: 'EDIT',
+  requestedAt: '2026-12-21T00:05:00Z',
+};
+const withLogs = (posts: Post[], analysisLogs: Post['analysisLogs']) =>
+  posts.map((post) => ({ ...post, analysisLogs, requestedAt: analysisLogs[0]?.requestedAt }));
 
 test('맡긴 글은 걸러 보던 자리에서 처리 중을 거쳐 결과로 바뀐다', async ({ page }) => {
   await page.clock.install();
@@ -391,9 +408,10 @@ test('좁은 폰에서도 탭이 화면 밖으로 나가지 않는다', async ({
 });
 
 test('표는 어느 폭에서도 화면 밖으로 넘치지 않고 제목이 보인다', async ({ page }) => {
-  await fakeServer(page, { signedIn: true, posts: makePosts(3) });
+  await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(3), [UPLOAD_FAILED]) });
   await page.goto('/posts');
   await expect(rows(page)).toHaveCount(3);
+  await historyButton(page, '글 3').click();
 
   for (const width of [320, 393, 768, 850, 1023, 1024, 1280]) {
     await page.setViewportSize({ width, height: 900 });
@@ -409,6 +427,8 @@ test('표는 어느 폭에서도 화면 밖으로 넘치지 않고 제목이 보
     await expect
       .soft(page.getByRole('columnheader', { name: '올린 날' }))
       .toBeVisible({ visible: width >= 1024 });
+    // 펼친 기록은 어느 폭에서든 하나만 보인다
+    await expect.soft(histories(page)).toHaveCount(1);
   }
 });
 
@@ -435,7 +455,8 @@ const overflow = (page: Page) =>
   });
 
 test('맥북과 1080p 모니터에서는 글 10건과 쪽 번호가 스크롤 없이 모두 보인다', async ({ page }) => {
-  await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+  // 기록이 있는 글은 "기록 N건"이 한 줄 더 붙는다
+  await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(120), [UPLOAD_FAILED]) });
 
   // 브라우저의 탭과 주소창을 뺀 크기다
   for (const [width, height] of [
@@ -549,4 +570,145 @@ test('PC에서 건너뛴 글이 있으면 쪽 번호와 표를 가리지 않는 
       .soft((notice?.y ?? 0) + (notice?.height ?? 0), `${width}x${height}`)
       .toBeLessThanOrEqual(table?.y ?? 0);
   }
+});
+
+test('글 아래로 분석 기록을 최신부터 펼치고 접는다', async ({ page }) => {
+  const [first, second, third] = makePosts(3);
+
+  if (!first || !second || !third) {
+    throw new Error('글이 세 개여야 한다');
+  }
+
+  await fakeServer(page, {
+    signedIn: true,
+    posts: [
+      ...withLogs([first], [EDIT_STALLED, UPLOAD_FAILED]),
+      ...withLogs([second], [UPLOAD_FAILED]),
+      third,
+    ],
+  });
+  await page.goto('/posts');
+  await expect(historyButton(page, '글 1')).toHaveText('기록 2건');
+  await expect(historyButton(page, '글 1')).toHaveAttribute('aria-expanded', 'false');
+  await expect(histories(page)).toHaveCount(0);
+  // 기록을 남기기 전에 분석한 글이다
+  await expect(historyButton(page, '글 3')).toHaveCount(0);
+  await expect(row(page, '글 3')).toContainText('기록 없음');
+
+  await historyButton(page, '글 1').click();
+  await expect(historyButton(page, '글 1')).toHaveAttribute('aria-expanded', 'true');
+  await expect(histories(page).getByRole('listitem')).toHaveText([
+    /^멈춤1시간 넘게 끝나지 않았어요12월 21일 09:05 · 회원이 글을 고침$/,
+    /^분석 실패AI 사용량 한도에 걸렸어요12월 20일 09:05 · 글을 올릴 때$/,
+  ]);
+  // 줄 전체가 글을 고르는 라벨이지만 기록을 펼치거나 눌러도 골라지지 않는다
+  await histories(page).click();
+  await expect(selected(page)).toHaveCount(0);
+
+  // 다른 글을 함께 펼쳐 견줄 수 있다. 펼친 채로도 고를 수 있다
+  await historyButton(page, '글 2').click();
+  await expect(histories(page)).toHaveCount(2);
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await expect(selected(page)).toContainText('1건 골랐어요');
+  await expectAccessible(page);
+
+  await historyButton(page, '글 1').click();
+  await expect(histories(page)).toHaveCount(1);
+  await expect(selected(page)).toContainText('1건 골랐어요');
+});
+
+test('펼친 기록은 다시 맡기면 처리 중을 거쳐 결과로 바뀐다', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-12-24T00:00:00Z') });
+
+  const server = await fakeServer(page, {
+    signedIn: true,
+    posts: withLogs(makePosts(1), [UPLOAD_FAILED]),
+  });
+  const items = histories(page).getByRole('listitem');
+
+  await page.goto('/posts');
+  await historyButton(page, '글 1').click();
+  await expect(items).toHaveCount(1);
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(historyButton(page, '글 1')).toHaveText('기록 2건');
+  await expect(items.first()).toContainText('지금 분석하고 있어요');
+  await expect(items.first()).toContainText('관리자가 다시 돌림');
+
+  const [processing] = server.state.posts[0]?.analysisLogs ?? [];
+
+  server.updatePost('글 1', {
+    status: 'COMPLETED',
+    hasSummary: true,
+    analysisLogs: processing && [{ ...processing, status: 'COMPLETED' }, UPLOAD_FAILED],
+  });
+  await page.clock.runFor(5_000);
+  await expect(items.first()).toContainText('요약을 만들었어요');
+  await expect(items.last()).toContainText('AI 사용량 한도에 걸렸어요');
+});
+
+test('쪽이나 탭을 옮기거나 검색하면 펼친 기록이 접힌다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(12), [UPLOAD_FAILED]) });
+  await page.goto('/posts');
+
+  const open = async () => {
+    await historyButton(page, '글 1').click();
+    await expect(histories(page)).toHaveCount(1);
+  };
+
+  await open();
+  await pageButton(page, '다음 쪽').click();
+  await expect(row(page, '글 11')).toBeVisible();
+  await page.goBack();
+  await expect(row(page, '글 1')).toBeVisible();
+  await expect(histories(page)).toHaveCount(0);
+
+  await open();
+  await tab(page, /^재분석 가능 12$/).click();
+  await expect(page).toHaveURL('/posts?tab=retryable');
+  await expect(row(page, '글 1')).toBeVisible();
+  await expect(histories(page)).toHaveCount(0);
+
+  await open();
+  await searchBox(page).fill('글 1');
+  await searchBox(page).press('Enter');
+  await expect(page.getByText('검색 결과 4건')).toBeVisible();
+  await expect(histories(page)).toHaveCount(0);
+});
+
+test('본문을 못 읽어 맡기지 못한 글은 마지막 분석이 없다고 알리고, 비공개 글도 키보드로 기록을 펼친다', async ({
+  page,
+  isMobile,
+}) => {
+  const [post] = makePosts(1, ['NOT_ANALYZED']);
+
+  await fakeServer(page, {
+    signedIn: true,
+    posts: post
+      ? [
+          {
+            ...post,
+            title: null,
+            url: null,
+            nickname: null,
+            isPrivate: true,
+            analysisLogs: [{ ...UPLOAD_FAILED, status: 'NOT_ANALYZED', reason: 'SITE_BLOCKED' }],
+          },
+        ]
+      : [],
+  });
+  await page.goto('/posts');
+  // 폰에서는 "마지막 분석" 바로 뒤에 붙어 다르게 적는다
+  await expect(
+    row(page, '다른 회원의 비공개 글').getByText(isMobile ? '마지막 분석 없음' : '분석 안 됨')
+  ).toBeVisible();
+  await expect(row(page, '다른 회원의 비공개 글')).not.toContainText('기록 없음');
+
+  await historyButton(page, '다른 회원의 비공개 글').focus();
+  await page.keyboard.press('Enter');
+  await expect(histories(page)).toContainText('미분석사이트가 접속을 막았어요');
+  await expect(historyButton(page, '다른 회원의 비공개 글')).toBeFocused();
+  await expectAccessible(page);
+  await page.keyboard.press('Space');
+  await expect(histories(page)).toHaveCount(0);
 });
