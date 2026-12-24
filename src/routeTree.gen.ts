@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as AdminRouteImport } from './routes/_admin'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
+import { Route as AdminBotsRouteImport } from './routes/_admin/bots'
 import { Route as AdminPostsRouteImport } from './routes/_admin/posts'
 
 const AdminRoute = AdminRouteImport.update({
@@ -28,6 +29,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminBotsRoute = AdminBotsRouteImport.update({
+  id: '/bots',
+  path: '/bots',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminPostsRoute = AdminPostsRouteImport.update({
   id: '/posts',
   path: '/posts',
@@ -37,10 +43,12 @@ const AdminPostsRoute = AdminPostsRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
+  '/bots': typeof AdminBotsRoute
   '/posts': typeof AdminPostsRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
+  '/bots': typeof AdminBotsRoute
   '/posts': typeof AdminPostsRoute
   '/': typeof AdminIndexRoute
 }
@@ -48,15 +56,22 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_admin': typeof AdminRouteWithChildren
   '/login': typeof LoginRoute
+  '/_admin/bots': typeof AdminBotsRoute
   '/_admin/posts': typeof AdminPostsRoute
   '/_admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/posts'
+  fullPaths: '/' | '/login' | '/bots' | '/posts'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/posts' | '/'
-  id: '__root__' | '/_admin' | '/login' | '/_admin/posts' | '/_admin/'
+  to: '/login' | '/bots' | '/posts' | '/'
+  id:
+    | '__root__'
+    | '/_admin'
+    | '/login'
+    | '/_admin/bots'
+    | '/_admin/posts'
+    | '/_admin/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -87,6 +102,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/bots': {
+      id: '/_admin/bots'
+      path: '/bots'
+      fullPath: '/bots'
+      preLoaderRoute: typeof AdminBotsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/_admin/posts': {
       id: '/_admin/posts'
       path: '/posts'
@@ -98,11 +120,13 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminBotsRoute: typeof AdminBotsRoute
   AdminPostsRoute: typeof AdminPostsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminBotsRoute: AdminBotsRoute,
   AdminPostsRoute: AdminPostsRoute,
   AdminIndexRoute: AdminIndexRoute,
 }

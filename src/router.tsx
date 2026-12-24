@@ -37,7 +37,11 @@ export function createAppRouter({ history }: AppRouterOptions = {}) {
     defaultPendingComponent: PendingScreen,
     scrollRestoration: true,
     // 적지 않으면 화면 안쪽에서 내려 둔 위치를 다음 주소에도 그대로 옮긴다
-    scrollToTopSelectors: ['window', '[data-scroll-restoration-id="post-table"]'],
+    scrollToTopSelectors: [
+      'window',
+      '[data-scroll-restoration-id="post-table"]',
+      '[data-scroll-restoration-id="source-table"]',
+    ],
   });
 
   // 라우트를 다시 확인하면 로그인하지 않은 상태라 로그인 화면으로 간다. 보던 주소는 _admin 라우트가 기억한다

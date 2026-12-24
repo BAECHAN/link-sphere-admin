@@ -3,7 +3,8 @@ import { Button } from '@baechan/ui/atoms/button';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { ChevronDown } from 'lucide-react';
 
-import { formatDateTime } from './format-date';
+import { formatDateTime } from '@/shared/format-date';
+
 import { type AnalysisLog, describeLog, STATUS_INFO, TRIGGER_LABELS } from './status';
 
 type HistoryButtonProps = {

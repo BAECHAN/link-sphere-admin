@@ -1,10 +1,15 @@
 import { cn } from '@baechan/ui/lib/tailwind/utils';
-import { Link } from '@tanstack/react-router';
-import { PenLine } from 'lucide-react';
+import { Link, linkOptions } from '@tanstack/react-router';
+import { Bot, PenLine } from 'lucide-react';
 import type { MouseEventHandler } from 'react';
 
 import type { Account } from '@/features/auth/account';
 import { LogoutButton } from '@/features/auth/LogoutButton';
+
+const MENU = linkOptions([
+  { to: '/posts', label: '글 관리', Icon: PenLine },
+  { to: '/bots', label: '봇 관리', Icon: Bot },
+]);
 
 type MenuLinksProps = {
   /** true면 메뉴를 옆으로 늘어놓는다 */
@@ -19,22 +24,25 @@ export function MenuLinks({ horizontal, replace, onClick }: MenuLinksProps) {
   return (
     <nav aria-label="주 메뉴" className={cn('shrink-0', horizontal && '-mb-px')}>
       <ul className={cn('flex gap-1', !horizontal && 'flex-col')}>
-        <li>
-          <Link
-            to="/posts"
-            replace={replace}
-            onClick={onClick}
-            className={cn(
-              'flex items-center text-sm text-fg-neutral-muted aria-[current=page]:text-fg-brand',
-              horizontal
-                ? // 밑줄이 메뉴 줄의 아래 선에 겹친다. 글자가 가운데 오게 위에도 같은 두께를 둔다
-                  'h-12 gap-2 border-y-3 border-transparent px-2 font-semibold hover:text-fg-neutral aria-[current=page]:border-b-fg-neutral'
-                : 'gap-3 rounded-xl px-4 py-3 font-medium hover:bg-bg-transparent-pressed aria-[current=page]:bg-bg-transparent-pressed'
-            )}
-          >
-            <PenLine aria-hidden className="size-5 shrink-0" />글 관리
-          </Link>
-        </li>
+        {MENU.map(({ to, label, Icon }) => (
+          <li key={to}>
+            <Link
+              to={to}
+              replace={replace}
+              onClick={onClick}
+              className={cn(
+                'flex items-center text-sm text-fg-neutral-muted aria-[current=page]:text-fg-brand',
+                horizontal
+                  ? // 밑줄이 메뉴 줄의 아래 선에 겹친다. 글자가 가운데 오게 위에도 같은 두께를 둔다
+                    'h-12 gap-2 border-y-3 border-transparent px-2 font-semibold hover:text-fg-neutral aria-[current=page]:border-b-fg-neutral'
+                  : 'gap-3 rounded-xl px-4 py-3 font-medium hover:bg-bg-transparent-pressed aria-[current=page]:bg-bg-transparent-pressed'
+              )}
+            >
+              <Icon aria-hidden className="size-5 shrink-0" />
+              {label}
+            </Link>
+          </li>
+        ))}
       </ul>
     </nav>
   );

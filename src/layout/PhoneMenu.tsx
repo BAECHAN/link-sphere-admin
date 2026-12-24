@@ -8,20 +8,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from '@baechan/ui/atoms/dialog';
-import { type HistoryLocation, useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { Menu, X } from 'lucide-react';
-import { type MouseEvent, useEffect, useEffectEvent, useRef } from 'react';
+import { type MouseEvent, useEffect, useEffectEvent } from 'react';
 
 import type { Account } from '@/features/auth/account';
+import { useOverlayEntry } from '@/shared/use-overlay-entry';
 
 import { AccountRow, MenuLinks } from './menu';
-
-declare module '@tanstack/react-router' {
-  interface HistoryState {
-    /** 폰 메뉴가 열려 있는 칸 */
-    menuOpen?: boolean;
-  }
-}
 
 /** 위쪽 메뉴가 보이기 시작하는 너비. Tailwind의 `md`와 같다. */
 const WIDE_SCREEN = '(width >= 48rem)';
@@ -32,7 +25,7 @@ type PhoneMenuProps = {
 
 /** 폰의 메뉴 버튼과 왼쪽에서 나오는 서랍. */
 export function PhoneMenu({ account }: PhoneMenuProps) {
-  const { isOpen, open, close } = useMenuEntry();
+  const { isOpen, open, close } = useOverlayEntry('menu');
   const closeOnWideScreen = useEffectEvent(close);
 
   // 위쪽 메뉴가 나오면 서랍은 필요 없다. 숨기기만 하면 뒤 화면을 누를 수 없다
@@ -94,38 +87,4 @@ export function PhoneMenu({ account }: PhoneMenuProps) {
       </DialogPortal>
     </Dialog>
   );
-}
-
-/**
- * 폰의 뒤로 가기로 닫히게, 같은 주소의 히스토리 칸 하나로 메뉴를 연다.
- * 사용자 사이트의 `useBackClosableOverlay`와 같은 방식이다.
- */
-function useMenuEntry() {
-  const { history } = useRouter();
-  const navigate = useNavigate();
-  const isOpen = useLocation({ select: ({ state }) => state.menuOpen === true });
-  const closingEntry = useRef<HistoryLocation>(null);
-
-  const open = () =>
-    void navigate({
-      to: '.',
-      search: true,
-      hash: true,
-      state: { menuOpen: true },
-      resetScroll: false,
-    });
-
-  const close = () => {
-    const entry = history.location;
-
-    // 뒤로 가기는 늦게 반영된다. 그 사이 또 닫으면 보던 화면까지 떠난다
-    if (!entry.state.menuOpen || closingEntry.current === entry) {
-      return;
-    }
-
-    closingEntry.current = entry;
-    history.back();
-  };
-
-  return { isOpen, open, close };
 }

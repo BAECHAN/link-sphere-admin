@@ -1,6 +1,6 @@
 import { FilterChip } from '@baechan/ui/elements/FilterChip';
-import { ToggleButton } from '@baechan/ui/elements/ToggleButton';
-import { cn } from '@baechan/ui/lib/tailwind/utils';
+
+import { TabBar } from '@/shared/TabBar';
 
 import { type PostSearch, TAB_IDS, TABS } from './post-search';
 import { COUNT_KEYS, type ListedStatus, type PostCounts, STATUS_INFO } from './status';
@@ -25,28 +25,15 @@ export function PostFilter({ selected, counts, onSelect }: PostFilterProps) {
 
   return (
     <div className="my-4 md:my-3">
-      <div
-        role="group"
-        aria-label="묶음"
-        className="flex flex-wrap border-b border-stroke-neutral-weak"
-      >
-        {tabs.map(({ id, label, statuses: tabStatuses }) => (
-          <ToggleButton
-            key={label}
-            variant="none"
-            aria-pressed={id === selected.tab}
-            className={cn(
-              '-mb-px h-auto rounded-none border-b-2 px-2 py-2.5 text-sm md:px-4',
-              id === selected.tab
-                ? 'border-fg-neutral font-semibold'
-                : 'border-transparent font-normal text-fg-neutral-muted'
-            )}
-            onClick={() => onSelect({ tab: id })}
-          >
-            {labelOf(label, tabStatuses)}
-          </ToggleButton>
-        ))}
-      </div>
+      <TabBar
+        label="묶음"
+        tabs={tabs.map(({ id, label, statuses: tabStatuses }) => ({
+          id,
+          label: labelOf(label, tabStatuses),
+        }))}
+        selected={selected.tab}
+        onSelect={(tab) => onSelect({ tab })}
+      />
       {statuses.length > 1 && (
         <div role="group" aria-label="상태" className="mt-3 flex flex-wrap gap-2 md:mt-2">
           {statuses.map((status) => (

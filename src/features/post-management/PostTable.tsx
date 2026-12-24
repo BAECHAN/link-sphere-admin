@@ -2,11 +2,13 @@ import { Badge } from '@baechan/ui/atoms/badge';
 import { Button } from '@baechan/ui/atoms/button';
 import { Checkbox } from '@baechan/ui/atoms/checkbox';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
-import { ExternalLink, Lock } from 'lucide-react';
+import { Lock } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 
+import { formatDateTime } from '@/shared/format-date';
+import { HostLink } from '@/shared/HostLink';
+
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
-import { formatDateTime } from './format-date';
 import type { PageSize } from './page-size';
 import type { PostSort } from './post-search';
 import { useRetryAnalysis } from './retry';
@@ -301,7 +303,7 @@ function PostRow({
             {post.url && (
               <>
                 <span aria-hidden>·</span>
-                <PostLink url={post.url} />
+                <HostLink url={post.url} />
               </>
             )}
           </div>
@@ -363,19 +365,4 @@ function PostTitle({ post }: { post: Post }) {
   }
 
   return post.title || '제목 없음';
-}
-
-function PostLink({ url }: { url: string }) {
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noreferrer"
-      className="relative z-1 inline-flex min-w-0 items-center gap-1 hover:underline"
-    >
-      <span className="truncate">{URL.canParse(url) ? new URL(url).host : url}</span>
-      <ExternalLink aria-hidden className="size-3 shrink-0" />
-      <span className="sr-only">새 탭에서 열기</span>
-    </a>
-  );
 }
