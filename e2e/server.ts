@@ -141,6 +141,7 @@ export const makeSources = (sources: Partial<FeedSource>[]): FeedSource[] =>
     url: `https://feed${index + 1}.example.com/rss`,
     botId: botId(1),
     enabled: true,
+    createdAt: '2026-09-03T07:28:00Z',
     lastFetchedAt: '2026-12-22T22:00:00Z',
     lastError: null,
     lastErrorAt: null,
@@ -345,6 +346,7 @@ export async function fakeServer(
             ...body,
             url,
             id: `00000000-0000-0000-0004-${String(Date.now()).slice(-12)}`,
+            createdAt: new Date().toISOString(),
             lastFetchedAt: null,
           },
         ]);

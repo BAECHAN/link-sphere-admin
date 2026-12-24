@@ -6,15 +6,16 @@ import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { RotateCw } from 'lucide-react';
 import { useEffect, useEffectEvent } from 'react';
 
+import { SearchForm } from '@/shared/SearchForm';
+import { SortMenu } from '@/shared/SortMenu';
+
 import { type PageSize, PAGE_SIZES, pageAfterResize, usePageSize } from './page-size';
 import { PageSizeSelect } from './PageSizeSelect';
 import { Pagination } from './Pagination';
-import { type PostSearch, type PostSort, sortOf, TABS } from './post-search';
+import { type PostSearch, type PostSort, SORT_LABELS, sortOf, TABS } from './post-search';
 import { PostFilter } from './PostFilter';
 import { usePosts, useRefreshPosts } from './posts';
-import { PostSearchForm } from './PostSearchForm';
 import { PostTable } from './PostTable';
-import { SortMenu } from './SortMenu';
 import { STATUS_INFO } from './status';
 
 type PostManagementScreenProps = {
@@ -80,7 +81,12 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
             )}
           />
         </Button>
-        <PostSearchForm query={q} onSearch={(next) => onSearchChange({ q: next })} />
+        <SearchForm
+          label="글 검색"
+          placeholder="제목, 닉네임, 글 주소, 원문 링크"
+          query={q}
+          onSearch={(next) => onSearchChange({ q: next })}
+        />
       </div>
       {q ? (
         <p role="status" className="my-4 text-sm md:my-3">
@@ -117,7 +123,7 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
       )}
       {data && data.content.length > 0 && (
         <>
-          <SortMenu sort={sort} onSortChange={changeSort} />
+          <SortMenu labels={SORT_LABELS} sort={sort} onSortChange={changeSort} />
           <PostTable
             // 다른 목록으로 옮기면 새 표다. 정렬과 쪽과 보기 개수는 넣지 않는다. 새로 그리면 방금 누른 머리글이 초점을
             // 잃고, 맡기는 중인 글의 잠금이 풀린다

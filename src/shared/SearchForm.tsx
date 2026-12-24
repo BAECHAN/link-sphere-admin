@@ -1,14 +1,17 @@
 import { SearchInput } from '@baechan/ui/elements/SearchInput';
 import { useState } from 'react';
 
-type PostSearchFormProps = {
+type SearchFormProps = {
+  /** 화면 읽기 프로그램이 읽을 이름 */
+  label: string;
+  placeholder: string;
   /** 지금 찾고 있는 검색어 */
   query?: string;
   onSearch: (query?: string) => void;
 };
 
 /** Enter를 눌렀을 때 찾는다. */
-export function PostSearchForm({ query = '', onSearch }: PostSearchFormProps) {
+export function SearchForm({ label, placeholder, query = '', onSearch }: SearchFormProps) {
   const [text, setText] = useState(query);
   const [shownQuery, setShownQuery] = useState(query);
 
@@ -36,8 +39,8 @@ export function PostSearchForm({ query = '', onSearch }: PostSearchFormProps) {
       <SearchInput
         variant="outline"
         enterKeyHint="search"
-        aria-label="글 검색"
-        placeholder="제목, 닉네임, 글 주소, 원문 링크"
+        aria-label={label}
+        placeholder={placeholder}
         value={text}
         onChange={(event) => setText(event.target.value)}
         onClear={() => {

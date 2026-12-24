@@ -47,8 +47,8 @@ export const useCheckSource = () =>
 type SaveSourceOptions = {
   onSuccess: () => void;
   onError: (error: Error) => void;
-  /** 바뀐 목록까지 받았을 때 */
-  onListed: (id: string) => void;
+  /** 바뀐 목록까지 받았을 때. 받은 목록에 있는 그 출처를 넘긴다 */
+  onListed: (source: FeedSource) => void;
 };
 
 /** id가 있으면 고치고, 없으면 추가한다. */
@@ -70,7 +70,14 @@ export function useSaveSource({ onSuccess, onError, onListed }: SaveSourceOption
 
       try {
         await queryClient.invalidateQueries(feedQuery, { throwOnError: true });
-        onListed(id);
+
+        const saved = queryClient
+          .getQueryData(feedQuery.queryKey)
+          ?.sources.find((source) => source.id === id);
+
+        if (saved) {
+          onListed(saved);
+        }
       } catch (error) {
         // 여기서 던지면 저장까지 실패했다고 알린다
         notifyStaleList(error);

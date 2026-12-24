@@ -14,7 +14,7 @@ export const SORT_LABELS: Record<PostSort, string> = {
   ANALYSIS_LATEST: '마지막 분석 최신순',
   ANALYSIS_OLDEST: '마지막 분석 오래된순',
 };
-export const SORTS = Object.keys(SORT_LABELS) as PostSort[];
+const SORTS = Object.keys(SORT_LABELS) as PostSort[];
 
 type Tab = {
   label: string;

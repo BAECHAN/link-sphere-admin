@@ -5,9 +5,11 @@ import { KebabMenu } from '@baechan/ui/elements/KebabMenu';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
 import type { Ref } from 'react';
 
-import { formatDate } from '@/shared/format-date';
+import { formatDateTime } from '@/shared/format-date';
 import { HostLink } from '@/shared/HostLink';
+import { SortHeader } from '@/shared/SortHeader';
 
+import type { SourceSort } from './bot-search';
 import { type FeedBot, useToggleSource } from './feed';
 import { describeLastCrawl, type FeedSource, STATUS_INFO, statusOf } from './source-status';
 
@@ -25,9 +27,21 @@ type SourceTableProps = RowActions & {
   bots?: FeedBot[];
   /** 방금 저장해 화면에 보여 줄 출처 */
   savedId?: string;
+  sort: SourceSort;
+  onSortChange: (sort: SourceSort) => void;
 };
 
-export function SourceTable({ ref, sources, bots, savedId, ...actions }: SourceTableProps) {
+export function SourceTable({
+  ref,
+  sources,
+  bots,
+  savedId,
+  sort,
+  onSortChange,
+  ...actions
+}: SourceTableProps) {
+  const sorting = { sort, onSortChange };
+
   return (
     <div
       // 탭을 옮기면 첫 줄부터 보이게 src/router.tsx가 이 이름으로 찾는다
@@ -43,27 +57,55 @@ export function SourceTable({ ref, sources, bots, savedId, ...actions }: SourceT
       >
         <thead className="text-left text-xs text-fg-neutral-muted md:sticky md:top-0 md:z-10">
           <tr className="[&>th]:h-10 [&>th]:border-b [&>th]:border-stroke-neutral-weak [&>th]:bg-bg-neutral-weak [&>th]:font-normal">
-            <th scope="col" className="rounded-tl-lg pl-4 lg:text-center">
+            {/* 좁은 화면은 정렬 메뉴를 쓰므로 머리글은 글자만 둔다 */}
+            <th scope="col" className="rounded-tl-lg pl-4 lg:hidden">
               출처
             </th>
+            <SortHeader
+              label="출처"
+              first="NAME"
+              reversed="NAME_REVERSED"
+              startsAscending
+              className="rounded-tl-lg max-lg:hidden"
+              {...sorting}
+            />
             {bots && (
-              <th scope="col" className="w-24 text-center max-lg:hidden">
+              <th scope="col" className="w-20 text-center max-lg:hidden xl:w-24">
                 봇
               </th>
             )}
-            <th scope="col" className="w-48 text-center max-lg:hidden">
-              상태
-            </th>
-            <th scope="col" className="w-36 text-center max-lg:hidden">
-              마지막 수집
-            </th>
-            <th scope="col" className="w-28 text-center max-lg:hidden">
-              올린 글
-            </th>
-            <th scope="col" className="w-14 text-center lg:w-20">
+            <SortHeader
+              label="상태"
+              first="STATUS"
+              reversed="STATUS_REVERSED"
+              className="w-36 max-lg:hidden xl:w-44"
+              {...sorting}
+            />
+            <SortHeader
+              label="등록일"
+              first="LATEST"
+              reversed="OLDEST"
+              className="w-32 max-lg:hidden"
+              {...sorting}
+            />
+            <SortHeader
+              label="마지막 수집"
+              first="CRAWL_LATEST"
+              reversed="CRAWL_OLDEST"
+              className="w-40 max-lg:hidden"
+              {...sorting}
+            />
+            <SortHeader
+              label="올린 글"
+              first="POST_LATEST"
+              reversed="POST_OLDEST"
+              className="w-40 max-lg:hidden"
+              {...sorting}
+            />
+            <th scope="col" className="w-14 text-center xl:w-20">
               켜짐
             </th>
-            <th scope="col" className="w-12 rounded-tr-lg lg:w-16">
+            <th scope="col" className="w-12 rounded-tr-lg xl:w-16">
               <span className="sr-only">메뉴</span>
             </th>
           </tr>
@@ -95,12 +137,13 @@ const scrollIntoView = (row: HTMLTableRowElement | null) =>
 
 function SourceRow({ source, botName, isJustSaved, onToggled, onEdit, onDelete }: SourceRowProps) {
   const toggle = useToggleSource(source, (enabled) => onToggled(source, enabled));
-  const { name, url, postCount, lastPostedAt } = source;
+  const { name, url, createdAt, postCount, lastPostedAt } = source;
   const lastPosted = lastPostedAt && (
     <>
-      마지막 <time dateTime={lastPostedAt}>{formatDate(lastPostedAt)}</time>
+      마지막 <time dateTime={lastPostedAt}>{formatDateTime(lastPostedAt)}</time>
     </>
   );
+  const registered = <time dateTime={createdAt}>{formatDateTime(createdAt)}</time>;
   const [lastCrawl, lastSuccess] = describeLastCrawl(source);
 
   return (
@@ -127,6 +170,7 @@ function SourceRow({ source, botName, isJustSaved, onToggled, onEdit, onDelete }
               {botName !== undefined && `${botName} · `}
               올린 글 {postCount}건{lastPosted && <> · {lastPosted}</>}
             </p>
+            <p>등록 {registered}</p>
           </div>
         </div>
       </td>
@@ -134,6 +178,7 @@ function SourceRow({ source, botName, isJustSaved, onToggled, onEdit, onDelete }
       <td className="px-2 text-center max-lg:hidden">
         <SourceStatus source={source} />
       </td>
+      <td className="text-center max-lg:hidden">{registered}</td>
       <td className="text-center max-lg:hidden">
         {lastCrawl ?? '–'}
         {lastSuccess && <p className="mt-0.5 text-xs text-fg-neutral-muted">{lastSuccess}</p>}

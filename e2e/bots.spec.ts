@@ -14,6 +14,20 @@ const tab = (page: Page, name: string) =>
 const notices = (page: Page) => page.locator('[data-sonner-toast]');
 const dialog = (page: Page, name: string) => page.getByRole('dialog', { name });
 const confirmDialog = (page: Page) => page.getByRole('alertdialog', { name: '출처를 삭제할까요?' });
+const searchBox = (page: Page) => page.getByRole('textbox', { name: '출처 검색' });
+const header = (page: Page, name: string) => page.getByRole('columnheader', { name });
+/** 넓은 화면은 머리글을, 좁은 화면은 메뉴를 쓴다 */
+const sortBy = async (page: Page, isMobile: boolean, column: string, label: string) => {
+  // 머리글은 두 번 누르기를 걸러 내고, 메뉴는 닫힌 직후에 다시 열리지 않는다
+  await waitForClickGuard(page);
+
+  if (isMobile) {
+    await page.getByRole('combobox', { name: '정렬' }).click();
+    await page.getByRole('option', { name: label }).click();
+  } else {
+    await header(page, column).getByRole('button').click();
+  }
+};
 const status = (page: Page) => page.getByRole('status').first();
 const enabledSwitch = (page: Page, name: string) =>
   page.getByRole('switch', { name: `${name} 켜짐`, exact: true });
@@ -43,7 +57,12 @@ async function openMenu(page: Page, name: string, item: '고치기' | '삭제') 
 }
 
 const SOURCES = makeSources([
-  { name: '정상 블로그', postCount: 35, lastPostedAt: '2026-12-22T22:00:00Z' },
+  {
+    name: '정상 블로그',
+    createdAt: '2026-12-23T05:52:00Z',
+    postCount: 35,
+    lastPostedAt: '2026-12-22T22:00:00Z',
+  },
   { name: '꺼진 블로그', enabled: false, lastError: '피드가 HTTP 403로 답함' },
   { name: '안 읽은 블로그', botId: FRONT_BOT, lastFetchedAt: null },
   {
@@ -64,7 +83,7 @@ const open = async (page: Page, sources: FeedSource[] = SOURCES, url = '/bots') 
   return server;
 };
 
-test('메뉴에서 열면 손볼 출처부터 보이고, 봇 탭은 주소에 남는다', async ({ page, isMobile }) => {
+test('메뉴에서 열면 등록 최신순으로 보이고, 봇 탭은 주소에 남는다', async ({ page, isMobile }) => {
   await fakeServer(page, { signedIn: true, sources: SOURCES });
   await page.goto('/posts');
 
@@ -76,22 +95,23 @@ test('메뉴에서 열면 손볼 출처부터 보이고, 봇 탭은 주소에 �
   await page.getByRole('link', { name: '봇 관리' }).click();
   await expect(page).toHaveURL('/bots');
   await expect(names(page)).toHaveText([
+    '정상 블로그',
+    '가 정상 블로그',
+    '꺼진 블로그',
     '막힌 블로그',
     '안 읽은 블로그',
-    '가 정상 블로그',
-    '정상 블로그',
-    '꺼진 블로그',
   ]);
+  await expect(row(page, '정상 블로그')).toContainText('12월 23일 14:52');
   await expect(row(page, '막힌 블로그')).toContainText('읽기 실패');
   await expect(row(page, '막힌 블로그')).toContainText('피드가 HTTP 403로 답함');
   await expect(row(page, '막힌 블로그')).toContainText('프론트봇');
   await expect(row(page, '안 읽은 블로그')).toContainText('아직 안 읽음');
-  await expect(row(page, '막힌 블로그')).toContainText('12월 26일 실패');
-  await expect(row(page, '막힌 블로그')).toContainText('12월 23일까지 성공');
-  await expect(row(page, '정상 블로그')).toContainText('12월 23일');
+  await expect(row(page, '막힌 블로그')).toContainText('12월 26일 07:00 실패');
+  await expect(row(page, '막힌 블로그')).toContainText('12월 23일 07:00까지 성공');
+  await expect(row(page, '정상 블로그')).toContainText('12월 23일 07:00');
   await expect(row(page, '정상 블로그')).not.toContainText('성공');
   await expect(row(page, '정상 블로그')).toContainText('35건');
-  await expect(row(page, '정상 블로그')).toContainText('마지막 12월 23일');
+  await expect(row(page, '정상 블로그')).toContainText('마지막 12월 23일 07:00');
   await expect(row(page, '정상 블로그').getByRole('link')).toHaveAttribute(
     'href',
     'https://feed1.example.com/rss'
@@ -119,8 +139,11 @@ test('메뉴에서 열면 손볼 출처부터 보이고, 봇 탭은 주소에 �
   await expect(tab(page, '전체 5')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('켜고 끈 줄은 그 자리에 있다가 탭을 옮기거나 새로고침하면 다시 정렬된다', async ({ page }) => {
-  const server = await open(page);
+test('상태로 정렬하면 켜고 끈 줄은 그 자리에 있다가 새로고침하면 다시 정렬된다', async ({
+  page,
+  isMobile,
+}) => {
+  const server = await open(page, SOURCES, '/bots?sort=STATUS');
   const before = await names(page).allTextContents();
 
   await enabledSwitch(page, '막힌 블로그').click();
@@ -145,10 +168,123 @@ test('켜고 끈 줄은 그 자리에 있다가 탭을 옮기거나 새로고침
   await expect(names(page).first()).toHaveText('꺼진 블로그');
   await expect(names(page).last()).toHaveText('막힌 블로그');
 
+  // 정렬을 바꿔도 붙잡아 둔 자리를 잊는다
   await enabledSwitch(page, '꺼진 블로그').click();
   await expect(enabledSwitch(page, '꺼진 블로그')).not.toBeChecked();
+  await sortBy(page, isMobile, '상태', '꺼진 출처부터');
+  await expect(names(page).first()).toHaveText('꺼진 블로그');
+});
+
+test('머리글이나 메뉴로 정렬하고, 탭을 옮기면 등록 최신순으로 돌아간다', async ({
+  page,
+  isMobile,
+}) => {
+  await open(page);
+  await sortBy(page, isMobile, '출처', '이름 가나다순');
+  await expect(page).toHaveURL('/bots?sort=NAME');
+  await expect(names(page).first()).toHaveText('가 정상 블로그');
+  await sortBy(page, isMobile, '출처', '이름 가나다 역순');
+  await expect(names(page).first()).toHaveText('정상 블로그');
+
+  // 기본 정렬은 주소에 적지 않는다
+  await sortBy(page, isMobile, '등록일', '등록 최신순');
+  await expect(page).toHaveURL('/bots');
+  await expect(names(page).first()).toHaveText('정상 블로그');
+  await sortBy(page, isMobile, '등록일', '등록 오래된순');
+  await expect(page).toHaveURL('/bots?sort=OLDEST');
+  await expect(names(page).last()).toHaveText('정상 블로그');
+
+  // 읽은 적이 없는 출처는 어느 방향이든 맨 아래다
+  await sortBy(page, isMobile, '마지막 수집', '마지막 수집 최신순');
+  await expect(names(page).first()).toHaveText('막힌 블로그');
+  await expect(names(page).last()).toHaveText('안 읽은 블로그');
+  await sortBy(page, isMobile, '마지막 수집', '마지막 수집 오래된순');
+  await expect(page).toHaveURL('/bots?sort=CRAWL_OLDEST');
+  await expect(names(page).last()).toHaveText('안 읽은 블로그');
+  await sortBy(page, isMobile, '올린 글', '마지막 글 최신순');
+  await expect(names(page).first()).toHaveText('정상 블로그');
+  await sortBy(page, isMobile, '상태', '손볼 상태부터');
+  await expect(names(page).first()).toHaveText('막힌 블로그');
+  await expectAccessible(page);
+
+  if (isMobile) {
+    await expect(header(page, '출처').getByRole('button')).toHaveCount(0);
+  } else {
+    await expect(header(page, '상태')).toHaveAttribute('aria-sort', 'descending');
+    await expect(header(page, '출처')).not.toHaveAttribute('aria-sort');
+  }
+
+  await page.reload();
+  await expect(names(page).first()).toHaveText('막힌 블로그');
   await tab(page, '링크봇 3').click();
-  await expect(names(page).last()).toHaveText('꺼진 블로그');
+  await expect(page).toHaveURL(`/bots?bot=${LINK_BOT}`);
+  await expect(names(page)).toHaveText(['정상 블로그', '가 정상 블로그', '꺼진 블로그']);
+  await page.goBack();
+  await expect(names(page).first()).toHaveText('막힌 블로그');
+});
+
+test('Enter를 누르면 모든 봇의 출처에서 찾고, 지우면 전체 탭으로 간다', async ({
+  page,
+  isMobile,
+}) => {
+  await open(page, SOURCES, `/bots?bot=${FRONT_BOT}`);
+  await searchBox(page).fill('정상');
+  await expect(names(page)).toHaveText(['막힌 블로그', '안 읽은 블로그']);
+  await searchBox(page).press('Enter');
+  await expect(page).toHaveURL(`/bots?q=${encodeURIComponent('정상')}`);
+  await expect(names(page)).toHaveText(['정상 블로그', '가 정상 블로그']);
+  await expect(page.getByText('검색 결과 2곳')).toBeVisible();
+  await expect(page.getByRole('group', { name: '봇' })).toHaveCount(0);
+  await expect(page.getByRole('region', { name: '관심사' })).toHaveCount(0);
+  await expectAccessible(page);
+
+  // 검색 결과를 정렬해도 검색어가 남고, 다시 검색하면 기본 정렬로 돌아간다
+  await sortBy(page, isMobile, '출처', '이름 가나다순');
+  await expect(page).toHaveURL(`/bots?q=${encodeURIComponent('정상')}&sort=NAME`);
+  await expect(names(page)).toHaveText(['가 정상 블로그', '정상 블로그']);
+
+  // 주소로도 찾는다
+  await searchBox(page).fill('FEED4.example');
+  await searchBox(page).press('Enter');
+  await expect(page).toHaveURL('/bots?q=FEED4.example');
+  await expect(names(page)).toHaveText(['막힌 블로그']);
+
+  await searchBox(page).fill('없는 출처');
+  await searchBox(page).press('Enter');
+  await expect(page.getByText('찾는 출처가 없어요.')).toBeVisible();
+  await page.reload();
+  await expect(searchBox(page)).toHaveValue('없는 출처');
+
+  await searchBox(page).fill('');
+  await searchBox(page).press('Enter');
+  await expect(page).toHaveURL('/bots');
+  await expect(rows(page)).toHaveCount(5);
+  await page.goBack();
+  await expect(searchBox(page)).toHaveValue('없는 출처');
+});
+
+test('검색 중에 추가하거나 고친 출처가 결과에 없으면 어디서 볼지 알린다', async ({ page }) => {
+  await open(page, SOURCES, `/bots?q=${encodeURIComponent('정상')}`);
+
+  const form = await openAddDialog(page);
+
+  await form.getByLabel('주소').fill('https://blog.example.com');
+  await form.getByRole('button', { name: '확인' }).click();
+  await expect(form.getByLabel('이름')).toHaveValue('예시 블로그');
+  await form.getByRole('combobox').click();
+  await page.getByRole('option', { name: '링크봇' }).click();
+  await form.getByRole('button', { name: '저장' }).click();
+  await expect(notices(page)).toContainText('예시 블로그 출처는 전체 탭에서 볼 수 있어요.');
+  await expect(rows(page)).toHaveCount(2);
+
+  const editForm = await openMenu(page, '가 정상 블로그', '고치기');
+
+  await editForm.getByLabel('이름').fill('바뀐 블로그');
+  await editForm.getByRole('button', { name: '저장' }).click();
+  await expect(
+    notices(page).filter({ hasText: '바뀐 블로그 출처는 전체 탭에서 볼 수 있어요.' })
+  ).toBeVisible();
+  await expect(names(page)).toHaveText(['정상 블로그']);
 });
 
 test('블로그 주소를 확인하면 이름을 채우고, 저장하면 표에 나온다', async ({ page }) => {
@@ -188,6 +324,21 @@ test('블로그 주소를 확인하면 이름을 채우고, 저장하면 표에 
   await expect(notices(page)).toHaveCount(0);
   await expect(page.getByRole('button', { name: '출처 추가' })).toBeFocused();
   expect(server.state.feed.sources.at(-1)).toMatchObject({ name: '새 블로그', botId: LINK_BOT });
+});
+
+test('새로 추가한 출처가 맨 위에 나온다', async ({ page }) => {
+  await open(page);
+
+  const form = await openAddDialog(page);
+
+  await form.getByLabel('주소').fill('https://blog.example.com');
+  await form.getByRole('button', { name: '확인' }).click();
+  await expect(form.getByLabel('이름')).toHaveValue('예시 블로그');
+  await form.getByRole('combobox').click();
+  await page.getByRole('option', { name: '링크봇' }).click();
+  await form.getByRole('button', { name: '저장' }).click();
+  await expect(names(page)).toHaveCount(6);
+  await expect(names(page).first()).toHaveText('예시 블로그');
 });
 
 test('관리자가 적은 이름은 확인해도 바꾸지 않는다', async ({ page }) => {
@@ -522,7 +673,7 @@ test('목록을 받지 못하면 알리고 다시 시도하게 한다', async ({
   await expect(rows(page)).toHaveCount(5);
 });
 
-test('키보드만으로 켜고 끄고, 추가 창을 연다', async ({ page }) => {
+test('키보드만으로 켜고 끄고, 고치기 창을 열고, 정렬한다', async ({ page, isMobile }) => {
   await open(page);
   await enabledSwitch(page, '막힌 블로그').focus();
   await page.keyboard.press('Space');
@@ -535,6 +686,19 @@ test('키보드만으로 켜고 끄고, 추가 창을 연다', async ({ page }) 
   await expect(dialog(page, '출처 고치기').getByLabel('주소')).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(menuButton(page, '막힌 블로그')).toBeFocused();
+
+  // 좁은 화면은 머리글 대신 메뉴를 쓴다
+  if (!isMobile) {
+    const sortByName = header(page, '출처').getByRole('button');
+
+    await sortByName.focus();
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/bots?sort=NAME');
+    await expect(sortByName).toBeFocused();
+    await waitForClickGuard(page);
+    await page.keyboard.press('Space');
+    await expect(page).toHaveURL('/bots?sort=NAME_REVERSED');
+  }
 });
 
 test('어느 폭에서도 표와 창이 화면 밖으로 넘치지 않는다', async ({ page }) => {
@@ -583,7 +747,12 @@ test('어느 폭에서도 표와 창이 화면 밖으로 넘치지 않는다', a
 
 test('PC에서는 표 안에서만 스크롤되고, 추가한 출처가 보이게 내려간다', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  await open(page, makeSources(Array.from({ length: 28 }, () => ({ lastFetchedAt: null }))));
+  // 이름순이면 새 출처가 맨 끝에 놓인다
+  await open(
+    page,
+    makeSources(Array.from({ length: 28 }, () => ({ lastFetchedAt: null }))),
+    '/bots?sort=NAME'
+  );
   expect(
     await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)
   ).toBe(0);
@@ -600,6 +769,8 @@ test('PC에서는 표 안에서만 스크롤되고, 추가한 출처가 보이�
   await form.getByRole('button', { name: '저장' }).click();
   await expect(row(page, '힣 마지막 블로그')).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('columnheader', { name: '출처' })).toBeInViewport({ ratio: 1 });
+
+  await expect(rows(page).first()).not.toBeInViewport();
 
   // 탭을 옮기면 첫 줄부터 보인다
   await tab(page, '링크봇 29').click();
