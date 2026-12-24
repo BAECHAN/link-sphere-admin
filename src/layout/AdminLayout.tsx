@@ -30,7 +30,7 @@ export function AdminLayout({ account, children }: AdminLayoutProps) {
           <AccountRow account={account} />
         </div>
       </header>
-      <main className="min-w-0 flex-1 p-4 md:p-8">{children}</main>
+      <main className="min-w-0 flex-1 p-4 md:px-8 md:pt-6">{children}</main>
     </div>
   );
 }

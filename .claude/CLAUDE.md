@@ -24,6 +24,18 @@ Link-Sphere의 관리자 사이트다. 서버와 DB는 `link-sphere_BE_NEW`, AWS
 - **Never** e2e나 스크린샷을 운영 서버에 붙여 돌리지 않는다 → `e2e/server.ts`처럼 `/api`를 흉내 낸다.
 - **Never** `useMemo`·`useCallback`·`memo`를 습관으로 넣지 않는다 → React Compiler가 켜져 있다. 필요하면 잰 값을 근거로 남긴다.
 
+## 알림(토스트)
+
+작업이 끝난 뒤 알림을 띄울지는 이 순서로 정한다(2026-12-24 사용자 결정, 비교한 업계 문서와 이유는
+`docs/plans/2026-12-24-post-management-fit-height.md`의 결과 블록).
+
+1. 실패했으면 `toast.error`로 알린다.
+2. 결과가 그 자리에서 다 보이면 띄우지 않는다. 대신 화면 읽기 프로그램이 읽을 `role="status"` 글을 둔다.
+3. 화면만 봐서는 모르는 것(건너뛴 건수처럼)이 있으면 `toast.info`로 알린다.
+
+**Never** `toast.success`와 `toast.loading`을 쓰지 않는다 → 화면 아래에 떠서 쪽 번호와 고른 글의 막대를 가린다. `error`와 `info`는
+위에 뜬다. 어떤 알림도 바로 다음에 누를 버튼을 가리지 않아야 한다.
+
 ## 작업 후 검증
 
 CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm test` 3. `pnpm build` 4. `pnpm test:e2e` 5. `pnpm codegen` 뒤 `git status`에 바뀐 생성 파일이 없는지 본다.

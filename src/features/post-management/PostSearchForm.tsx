@@ -21,7 +21,7 @@ export function PostSearchForm({ query = '', onSearch }: PostSearchFormProps) {
   return (
     <form
       role="search"
-      className="mt-4"
+      className="mt-4 w-full lg:mt-0 lg:w-96"
       onSubmit={(event) => {
         event.preventDefault();
 

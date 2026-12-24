@@ -41,10 +41,11 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
   }, [isPastEnd]);
 
   return (
-    // 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 목록 끝이 가리지 않게 그만큼 비워 둔다
-    <div className="mx-auto max-w-5xl max-md:pb-20">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+    // 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 목록 끝이 가리지 않게 그만큼 비워 둔다.
+    // PC에서는 창 높이에서 틀(AdminLayout)의 위아래 여백 2.5rem을 뺀 만큼만 쓰고, 넘치면 표가 줄어든다
+    <div className="mx-auto max-w-5xl max-md:pb-20 fit-height:flex fit-height:h-[calc(100svh-2.5rem)] fit-height:flex-col">
+      <div className="flex flex-wrap items-start gap-x-3">
+        <div className="flex-1">
           <h1 className="text-screen-title">글 관리</h1>
           <p className="mt-1 text-sm text-fg-neutral-muted">
             AI 요약에 문제가 있는 글이에요. 다른 글은 검색해서 찾을 수 있어요.
@@ -54,6 +55,7 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
           variant="outline"
           size="icon-sm"
           aria-label="새로고침"
+          className="lg:order-last"
           // 아직 받은 목록이 없으면 그 요청을 다시 보낸다
           onClick={() => (data && !isPlaceholderData ? refresh.mutate(search) : void refetch())}
         >
@@ -64,8 +66,8 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
             )}
           />
         </Button>
+        <PostSearchForm query={q} onSearch={(next) => onSearchChange({ q: next })} />
       </div>
-      <PostSearchForm query={q} onSearch={(next) => onSearchChange({ q: next })} />
       {q ? (
         <p role="status" className="my-4 text-sm">
           <b className="break-all">‘{q}’</b>{' '}

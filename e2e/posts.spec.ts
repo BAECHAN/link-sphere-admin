@@ -13,6 +13,7 @@ const row = (page: Page, title: string) =>
 const pageButton = (page: Page, name: string) =>
   page.getByRole('navigation', { name: '쪽 이동' }).getByRole('button', { name });
 const selected = (page: Page) => page.getByRole('group', { name: '고른 글' });
+const notices = (page: Page) => page.locator('[data-sonner-toast]');
 const searchBox = (page: Page) => page.getByRole('textbox', { name: '글 검색' });
 
 test('맡긴 글은 걸러 보던 자리에서 처리 중을 거쳐 결과로 바뀐다', async ({ page }) => {
@@ -36,7 +37,9 @@ test('맡긴 글은 걸러 보던 자리에서 처리 중을 거쳐 결과로 �
   await expectAccessible(page);
 
   await page.getByRole('button', { name: '다시 분석하기' }).click();
-  await expect(page.getByText('2건을 다시 분석하고 있어요.')).toBeVisible();
+  // 줄이 바뀌는 것으로 충분해 알림은 띄우지 않고, 화면 읽기 프로그램에만 알린다
+  await expect(page.getByRole('status')).toHaveText('2건을 다시 분석하고 있어요.');
+  await expect(notices(page)).toHaveCount(0);
   await expect(row(page, '글 1')).toContainText('처리 중');
   await expect(row(page, '글 3')).toContainText('처리 중');
   await expect(row(page, '글 3').getByRole('checkbox')).toHaveCount(0);
@@ -170,7 +173,7 @@ test('줄의 빈 곳을 눌러도 골라지고, 링크는 고르지 않고 열�
   await expect(page.getByRole('checkbox', { name: '글 2' })).not.toBeChecked();
 });
 
-test('맡긴 알림이 떠 있어도 이어서 고르고 맡길 수 있다', async ({ page }) => {
+test('맡긴 뒤 바로 이어서 고르고 맡길 수 있다', async ({ page }) => {
   const server = await fakeServer(page, { signedIn: true, posts: makePosts(3) });
 
   await page.goto('/posts');
@@ -178,11 +181,17 @@ test('맡긴 알림이 떠 있어도 이어서 고르고 맡길 수 있다', asy
   for (const name of ['글 1', '글 2']) {
     await page.getByRole('checkbox', { name }).click();
     await page.getByRole('button', { name: '다시 분석하기' }).click({ timeout: 2_000 });
-    await expect(page.getByText('1건을 다시 분석하고 있어요.').first()).toBeVisible();
+    await expect(page.getByRole('status')).toHaveText('1건을 다시 분석하고 있어요.');
     await expect(selected(page)).toHaveCount(0);
   }
 
   expect(server.state.retried).toHaveLength(2);
+
+  // 골랐다가 취소해도 앞서 맡긴 결과를 다시 읽어 주지 않는다
+  await page.getByRole('checkbox', { name: '글 3' }).click();
+  await expect(page.getByRole('status')).toHaveText('1건 골랐어요');
+  await page.getByRole('button', { name: '고르기 취소' }).click();
+  await expect(page.getByRole('status')).toHaveText('');
 });
 
 test('쪽을 옮기면 주소에 남고 골라 둔 글은 풀린다', async ({ page }) => {
@@ -412,4 +421,132 @@ test('메뉴가 옆에 있는 좁은 화면에서도 고른 글의 버튼을 누
   await expect(page.getByRole('button', { name: '고르기 취소' })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: '다시 분석하기' })).toBeInViewport({ ratio: 1 });
   await expectAccessible(page);
+});
+
+/** 페이지와 표가 저마다 창보다 얼마나 긴지. 0이면 스크롤이 없다 */
+const overflow = (page: Page) =>
+  page.evaluate(() => {
+    const table = document.querySelector('table')?.parentElement;
+
+    return {
+      page: document.documentElement.scrollHeight - window.innerHeight,
+      table: table ? table.scrollHeight - table.clientHeight : undefined,
+    };
+  });
+
+test('맥북과 1080p 모니터에서는 글 10건과 쪽 번호가 스크롤 없이 모두 보인다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+
+  // 브라우저의 탭과 주소창을 뺀 크기다
+  for (const [width, height] of [
+    [1512, 829],
+    [1920, 930],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+
+    // 상태 칩이 나오는 탭이 가장 길다
+    for (const url of ['/posts', '/posts?tab=retryable']) {
+      await page.goto(url);
+      await expect(rows(page)).toHaveCount(10);
+      await expect.soft(rows(page).last()).toBeInViewport({ ratio: 1 });
+      await expect.soft(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+      expect.soft(await overflow(page), `${width}x${height} ${url}`).toEqual({ page: 0, table: 0 });
+    }
+  }
+});
+
+test('창이 작으면 표 안에서만 스크롤되고 머리줄과 쪽 번호는 늘 보인다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+
+  for (const [width, height] of [
+    [1280, 720],
+    [850, 900],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.goto('/posts?tab=retryable');
+    await expect(rows(page)).toHaveCount(10);
+    expect((await overflow(page)).page).toBe(0);
+    await expect(rows(page).last()).not.toBeInViewport();
+    await expect(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+
+    await rows(page).last().hover();
+    await page.mouse.wheel(0, 2_000);
+    await expect(rows(page).last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('columnheader', { name: '글', exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+    await expect(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+    await expectAccessible(page);
+
+    // 거꾸로 초점을 옮겨 가려진 줄이 나올 때 머리줄에 덮이지 않는다
+    await page.getByRole('checkbox', { name: '글 10' }).focus();
+
+    for (const title of ['글 5', '글 1']) {
+      const checkbox = page.getByRole('checkbox', { name: title, exact: true });
+
+      while (!(await checkbox.evaluate((element) => element === document.activeElement))) {
+        await page.keyboard.press('Shift+Tab');
+      }
+
+      const header = await page
+        .getByRole('columnheader', { name: '글', exact: true })
+        .boundingBox();
+      const focused = await checkbox.boundingBox();
+
+      expect(focused?.y).toBeGreaterThanOrEqual((header?.y ?? 0) + (header?.height ?? 0));
+    }
+
+    // 다음 쪽은 첫 줄부터 보인다
+    await rows(page).last().scrollIntoViewIfNeeded();
+    await pageButton(page, '다음 쪽').click();
+    await expect(row(page, '글 11')).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('눕힌 폰에서는 페이지를 내려 쪽 번호까지 본다', async ({ page }) => {
+  await page.setViewportSize({ width: 850, height: 390 });
+  await fakeServer(page, { signedIn: true, posts: makePosts(23) });
+  await page.goto('/posts');
+  await expect(rows(page)).toHaveCount(10);
+
+  const { page: pageOverflow, table } = await overflow(page);
+
+  expect(table).toBe(0);
+  expect(pageOverflow).toBeGreaterThan(390);
+  await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+});
+
+test('PC에서 건너뛴 글이 있으면 쪽 번호와 표를 가리지 않는 자리에 알린다', async ({ page }) => {
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+
+  for (const [index, [width, height]] of (
+    [
+      [1512, 829],
+      [1280, 800],
+      [1024, 768],
+    ] as const
+  ).entries()) {
+    const [first, second] = [`글 ${index * 2 + 1}`, `글 ${index * 2 + 2}`];
+
+    await page.setViewportSize({ width, height });
+    await page.goto('/posts');
+    await page.getByRole('checkbox', { name: first, exact: true }).click();
+    await page.getByRole('checkbox', { name: second, exact: true }).click();
+    // 고르는 사이 다른 곳에서 먼저 맡겼다
+    server.updatePost(first, { status: 'PROCESSING', requestedAt: new Date().toISOString() });
+    await page.getByRole('button', { name: '다시 분석하기' }).click();
+    await expect(notices(page)).toContainText('1건을 다시 분석하고 있어요. 1건은 이미 분석 중');
+    // 다 내려온 뒤의 자리를 잰다
+    await notices(page).evaluate((element) =>
+      Promise.allSettled(element.getAnimations().map(({ finished }) => finished))
+    );
+
+    const notice = await notices(page).boundingBox();
+    const table = await page.getByRole('table').boundingBox();
+
+    expect
+      .soft((notice?.y ?? 0) + (notice?.height ?? 0), `${width}x${height}`)
+      .toBeLessThanOrEqual(table?.y ?? 0);
+  }
 });
