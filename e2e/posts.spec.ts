@@ -464,7 +464,7 @@ test('표는 어느 폭에서도 화면 밖으로 넘치지 않고 제목이 보
   }
 });
 
-test('메뉴가 옆에 있는 좁은 화면에서도 고른 글의 버튼을 누를 수 있다', async ({ page }) => {
+test('메뉴가 위에 있는 좁은 화면에서도 고른 글의 버튼을 누를 수 있다', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 900 });
   await fakeServer(page, { signedIn: true, posts: makePosts(3) });
   await page.goto('/posts');

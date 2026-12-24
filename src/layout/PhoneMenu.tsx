@@ -23,7 +23,7 @@ declare module '@tanstack/react-router' {
   }
 }
 
-/** 옆 메뉴가 보이기 시작하는 너비. Tailwind의 `md`와 같다. */
+/** 위쪽 메뉴가 보이기 시작하는 너비. Tailwind의 `md`와 같다. */
 const WIDE_SCREEN = '(width >= 48rem)';
 
 type PhoneMenuProps = {
@@ -35,7 +35,7 @@ export function PhoneMenu({ account }: PhoneMenuProps) {
   const { isOpen, open, close } = useMenuEntry();
   const closeOnWideScreen = useEffectEvent(close);
 
-  // 옆 메뉴가 나오면 서랍은 필요 없다. 숨기기만 하면 뒤 화면을 누를 수 없다
+  // 위쪽 메뉴가 나오면 서랍은 필요 없다. 숨기기만 하면 뒤 화면을 누를 수 없다
   useEffect(() => {
     if (!isOpen) {
       return;
