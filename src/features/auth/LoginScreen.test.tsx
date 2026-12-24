@@ -1,6 +1,6 @@
 import { KO_UI_TEXTS } from '@baechan/ui/texts/ko-ui-texts';
 import { UiTextsProvider } from '@baechan/ui/texts/UiTextsProvider';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -10,7 +10,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-async function submitWith(reply: () => Response) {
+function renderLogin(reply: () => Response) {
   const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async () => reply());
   const onSuccess = vi.fn();
   const user = userEvent.setup();
@@ -21,6 +21,12 @@ async function submitWith(reply: () => Response) {
       <LoginScreen onSuccess={onSuccess} />
     </UiTextsProvider>
   );
+
+  return { fetchMock, onSuccess, user };
+}
+
+async function submitWith(reply: () => Response) {
+  const { fetchMock, onSuccess, user } = renderLogin(reply);
 
   await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
   await user.type(screen.getByLabelText('비밀번호'), 'wrong-password');
@@ -86,4 +92,93 @@ it('서버에 닿지 못하면 연결 문제라고 알린다', async () => {
   });
 
   expect(await screen.findByRole('alert')).toHaveTextContent('서버와 연결하지 못했어요');
+});
+
+const NON_ASCII_NOTICE =
+  '비밀번호에는 한글이나 이모지를 사용할 수 없어요. 영문 자판인지 확인해 주세요.';
+const CAPS_LOCK_NOTICE = 'Caps Lock이 켜져 있어요.';
+
+it('비밀번호에 한글이 섞이면 바로 알리고, 고칠 때까지 보내지 않는다', async () => {
+  const { fetchMock, onSuccess, user } = renderLogin(
+    () => new Response(JSON.stringify({ data: { accessToken: 't1' } }))
+  );
+  const password = screen.getByLabelText('비밀번호');
+
+  await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
+  await user.type(password, 'ㅂlalf');
+  await user.click(screen.getByRole('button', { name: '로그인' }));
+
+  expect(fetchMock).not.toHaveBeenCalled();
+  expect(password).toHaveAccessibleDescription(NON_ASCII_NOTICE);
+  expect(password).toBeInvalid();
+  expect(password).toHaveValue('ㅂlalf');
+  expect(password).toHaveFocus();
+
+  await user.clear(password);
+  await user.type(password, 'qlalf');
+  expect(password).not.toHaveAccessibleDescription();
+  expect(password).toBeValid();
+
+  await user.click(screen.getByRole('button', { name: '로그인' }));
+  await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
+it('Caps Lock이 켜져 있으면 알리기만 하고 로그인은 막지 않는다', async () => {
+  const { onSuccess, user } = renderLogin(
+    () => new Response(JSON.stringify({ data: { accessToken: 't1' } }))
+  );
+  const password = screen.getByLabelText('비밀번호');
+
+  await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
+  await user.type(password, 'a');
+  expect(password).not.toHaveAccessibleDescription();
+
+  await user.keyboard('{CapsLock}B');
+  expect(password).toHaveAccessibleDescription(CAPS_LOCK_NOTICE);
+  expect(password).toBeValid();
+
+  await user.click(screen.getByRole('button', { name: '로그인' }));
+  await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+});
+
+// Mac의 Chrome·Safari는 켤 때 keydown만, 끌 때 keyup만 보낸다
+it('글자를 치지 않아도 Caps Lock을 끄는 순간 안내가 사라진다', () => {
+  renderLogin(() => new Response());
+
+  const password = screen.getByLabelText('비밀번호');
+
+  fireEvent.keyDown(password, { key: 'CapsLock', modifierCapsLock: true });
+  expect(password).toHaveAccessibleDescription(CAPS_LOCK_NOTICE);
+
+  fireEvent.keyUp(password, { key: 'CapsLock', modifierCapsLock: false });
+  expect(password).not.toHaveAccessibleDescription();
+});
+
+it('한글이 섞여 있으면 Caps Lock 안내는 숨긴다', async () => {
+  const { user } = renderLogin(() => new Response());
+  const password = screen.getByLabelText('비밀번호');
+
+  await user.click(password);
+  await user.keyboard('{CapsLock}Qㅣ');
+
+  expect(password).toHaveAccessibleDescription(NON_ASCII_NOTICE);
+});
+
+it('기다리는 동안 친 한글이 실패 뒤 지워지면 한글 안내도 사라진다', async () => {
+  let answer: (response: Response) => void = () => {};
+  const { user } = renderLogin(() => new Response());
+  const password = screen.getByLabelText('비밀번호');
+
+  vi.stubGlobal('fetch', () => new Promise<Response>((resolve) => (answer = resolve)));
+  await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
+  await user.type(password, 'wrong{Enter}');
+  await user.type(password, 'ㅂ');
+  expect(password).toHaveAccessibleDescription(NON_ASCII_NOTICE);
+
+  answer(rejected(401, { code: 'INVALID_CREDENTIALS', failedAttempts: 1, maxAttempts: 5 })());
+  await screen.findByRole('alert');
+
+  expect(password).toHaveValue('');
+  expect(password).not.toHaveAccessibleDescription();
 });
