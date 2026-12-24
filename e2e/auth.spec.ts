@@ -54,6 +54,43 @@ test('비밀번호가 틀리면 이유를 알리고 이메일을 남긴다', asy
   await expectAccessible(page);
 });
 
+test('비밀번호 칸 안내가 떠도 접근성 위반이 없고, 로그인 버튼의 아래쪽 끝을 눌러도 로그인을 보낸다', async ({
+  page,
+}) => {
+  await fakeServer(page);
+  await page.goto('/login');
+
+  const password = page.getByLabel('비밀번호', { exact: true });
+  const button = page.getByRole('button', { name: '로그인' });
+  const capsLockNotice = page.getByText('Caps Lock이 켜져 있어요.');
+
+  await page.getByLabel('이메일').fill('admin@example.com');
+  await password.fill('ㅂrong');
+  await expect(password).toHaveAccessibleDescription(/한글이나 이모지를 사용할 수 없어요/);
+  await expectAccessible(page);
+
+  await password.fill('wrong');
+  // 자동화로는 진짜 Caps Lock을 켤 수 없어, 켜졌다는 신호가 든 키 이벤트를 보낸다
+  await password.dispatchEvent('keydown', { key: 'G', modifierCapsLock: true });
+  await expect(capsLockNotice).toBeVisible();
+  await expectAccessible(page);
+
+  // 칸을 벗어날 때 안내를 지우면, 마우스를 누르는 순간 버튼이 움직여 클릭이 빗나간다
+  const box = await button.boundingBox();
+
+  if (!box) {
+    throw new Error('로그인 버튼이 화면에 없다');
+  }
+
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height - 4);
+  await page.mouse.down();
+  await expect(button).toBeFocused();
+  await expect(capsLockNotice).toBeVisible();
+  await page.mouse.up();
+
+  await expect(page.getByRole('alert')).toContainText('(1/5)');
+});
+
 test('로그인한 뒤 계정을 확인하는 동안 로그인 버튼을 다시 누를 수 없다', async ({ page }) => {
   await fakeServer(page);
 
