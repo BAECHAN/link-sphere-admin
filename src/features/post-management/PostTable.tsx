@@ -6,7 +6,7 @@ import { ExternalLink, Lock } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
-import { formatDate, formatDateTime } from './format-date';
+import { formatDateTime } from './format-date';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
 import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
@@ -105,17 +105,27 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                 <span className="sr-only">고르기</span>
               )}
             </th>
-            <th scope="col" className="max-lg:rounded-tr-lg">
+            {/* 창이 넓으면(xl) 상태에서 이유를, 마지막 분석에서 기록을 떼어 칸을 나눈다 */}
+            <th scope="col" className="max-lg:rounded-tr-lg lg:text-center">
               글
             </th>
-            <th scope="col" className="w-60 max-lg:hidden">
-              AI 요약 상태
+            <th scope="col" className="w-60 text-center max-lg:hidden xl:w-24">
+              <span className="xl:hidden">AI 요약 </span>상태
             </th>
-            <th scope="col" className="w-28 max-lg:hidden">
+            <th scope="col" className="w-56 text-center max-xl:hidden">
+              이유
+            </th>
+            <th scope="col" className="w-28 text-center max-lg:hidden xl:w-36">
               올린 날
             </th>
-            <th scope="col" className="w-36 rounded-tr-lg max-lg:hidden">
+            <th
+              scope="col"
+              className="w-36 rounded-tr-lg text-center max-lg:hidden xl:rounded-none"
+            >
               마지막 분석
+            </th>
+            <th scope="col" className="w-24 rounded-tr-lg text-center max-xl:hidden">
+              기록
             </th>
           </tr>
         </thead>
@@ -137,11 +147,14 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                 {isHistoryOpen && (
                   <tr className="[&>td]:border-stroke-neutral-weak [&>td]:pb-4 not-last:[&>td]:border-b">
                     <td />
-                    {/* 좁은 화면에서는 글 칸이 마지막이다. 둘 중 하나만 보인다 */}
+                    {/* 글 칸부터 끝까지 쓴다. 폭마다 칸 수가 달라 셋 중 하나만 보인다 */}
                     <td className="pr-3 lg:hidden">
                       <AnalysisHistory logs={post.analysisLogs} />
                     </td>
-                    <td colSpan={4} className="pr-4 max-lg:hidden">
+                    <td colSpan={4} className="pr-4 max-lg:hidden xl:hidden">
+                      <AnalysisHistory logs={post.analysisLogs} />
+                    </td>
+                    <td colSpan={6} className="pr-4 max-xl:hidden">
                       <AnalysisHistory logs={post.analysisLogs} />
                     </td>
                   </tr>
@@ -182,7 +195,7 @@ function PostRow({
 }: PostRowProps) {
   const checkboxId = `post-${post.id}`;
   const titleClassName = 'line-clamp-2 font-medium lg:line-clamp-1';
-  const uploadedAt = <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>;
+  const uploadedAt = <time dateTime={post.createdAt}>{formatDateTime(post.createdAt)}</time>;
   // 지금 링크의 본문을 못 읽어 분석을 맡기지 못했다. 못 읽었다는 기록은 있고, 링크를 바꾸기 전의 분석도 기록에 남아 있을 수 있다
   const isNotAnalyzed = !post.requestedAt && post.analysisLogs.length > 0;
   const analyzedAt = post.requestedAt ? (
@@ -201,11 +214,11 @@ function PostRow({
   return (
     <tr
       className={cn(
-        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5',
+        'relative align-top lg:align-middle [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5',
         // 펼친 기록은 글과 한 덩어리로 보이게 줄을 긋지 않는다
         !isHistoryOpen && 'not-last:[&>td]:border-b',
-        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 좁은 화면에서는 글 칸이 마지막이다
-        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg',
+        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 마지막 칸은 폭마다 글, 마지막 분석, 기록이다
+        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg lg:max-xl:last:[&>td]:nth-last-2:rounded-br-lg',
         // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
         isSelected && '[&>td]:bg-bg-informative-weak [&_.text-fg-neutral-muted]:text-fg-neutral'
       )}
@@ -214,7 +227,7 @@ function PostRow({
         {isRetryable(post) && (
           <Checkbox
             id={checkboxId}
-            className="relative z-1 mt-0.5 block"
+            className="relative z-1 mt-0.5 block lg:mt-0"
             checked={isSelected}
             disabled={disabled}
             onCheckedChange={onToggle}
@@ -259,19 +272,26 @@ function PostRow({
           {historyButton}
         </div>
       </td>
-      <td className="pr-3 max-lg:hidden">
-        <PostStatus post={post} />
+      <td className="px-2 text-center max-lg:hidden">
+        <PostStatus post={post} reasonClassName="xl:hidden" />
       </td>
-      <td className="text-fg-neutral-muted max-lg:hidden">{uploadedAt}</td>
-      <td className="text-fg-neutral-muted max-lg:hidden">
+      <td className="px-3 text-xs text-fg-neutral-muted max-xl:hidden">{describeReason(post)}</td>
+      <td className="text-center text-fg-neutral-muted tabular-nums max-lg:hidden">{uploadedAt}</td>
+      <td className="text-center text-fg-neutral-muted tabular-nums max-lg:hidden">
         {isNotAnalyzed ? '분석 안 됨' : analyzedAt}
-        {historyButton}
+        <div className="xl:hidden">{historyButton}</div>
       </td>
+      <td className="max-xl:hidden">{historyButton}</td>
     </tr>
   );
 }
 
-function PostStatus({ post }: { post: Post }) {
+type PostStatusProps = {
+  post: Post;
+  reasonClassName?: string;
+};
+
+function PostStatus({ post, reasonClassName }: PostStatusProps) {
   const { label, tone } = STATUS_INFO[post.status];
 
   return (
@@ -279,7 +299,9 @@ function PostStatus({ post }: { post: Post }) {
       <Badge variant="secondary" tone={tone}>
         {label}
       </Badge>
-      <p className="mt-1 lg:mt-0.5 text-xs text-fg-neutral-muted">{describeReason(post)}</p>
+      <p className={cn('mt-1 text-xs text-fg-neutral-muted lg:mt-0.5', reasonClassName)}>
+        {describeReason(post)}
+      </p>
     </>
   );
 }

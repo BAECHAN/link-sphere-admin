@@ -24,7 +24,7 @@ export function HistoryButton({ count, isOpen, onToggle }: HistoryButtonProps) {
       size="sm"
       // 줄 전체로 넓힌 라벨 위에 둔다. 눌러도 글이 골라지지 않는다. 넓은 화면에서는 누를 크기(24px)를 지키면서 줄을 높이지 않게
       // 위아래로 2px씩 겹친다. 줄이 높아지면 글 10건이 한 화면에 다 들어가지 않는다
-      className="relative z-1 mt-1 -ml-2 flex h-7 w-fit gap-1 px-2 text-xs lg:-my-0.5 lg:h-6"
+      className="relative z-1 mt-1 -ml-2 flex h-7 w-fit gap-1 px-2 text-xs lg:-my-0.5 lg:mx-auto lg:h-6"
       aria-expanded={isOpen}
       onClick={onToggle}
     >
