@@ -744,3 +744,92 @@ test('본문을 못 읽어 맡기지 못한 글은 마지막 분석이 없다고
   await page.keyboard.press('Space');
   await expect(histories(page)).toHaveCount(0);
 });
+
+test('창이 넓으면 상태와 이유와 기록을 칸으로 나누고, 올린 날은 시각까지 보인다', async ({
+  page,
+}) => {
+  await page.clock.setFixedTime('2026-12-24T03:00:00Z');
+  await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(1), [UPLOAD_FAILED]) });
+
+  for (const [width, headers] of [
+    [1280, ['글', '상태', '이유', '올린 날', '마지막 분석', '기록']],
+    [1024, ['글', 'AI 요약 상태', '올린 날', '마지막 분석']],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/posts');
+    await expect(row(page, '글 1')).toBeVisible();
+
+    // 첫 칸은 체크박스다
+    for (const [index, name] of headers.entries()) {
+      const header = page.getByRole('columnheader').nth(index + 1);
+
+      await expect(header).toHaveAccessibleName(name);
+      await expect(header).toHaveCSS('text-align', 'center');
+    }
+
+    await expect(page.getByRole('columnheader')).toHaveCount(headers.length + 1);
+    await expect(row(page, '글 1').getByRole('cell', { name: '12월 20일 09:00' })).toBeVisible();
+    await expect(historyButton(page, '글 1')).toHaveCount(1);
+
+    // 펼친 기록은 표의 오른쪽 끝까지 쓴다
+    await historyButton(page, '글 1').click();
+
+    const [table, history] = await Promise.all([
+      page.getByRole('table').boundingBox(),
+      histories(page).boundingBox(),
+    ]);
+
+    expect((history?.x ?? 0) + (history?.width ?? 0)).toBeCloseTo(
+      (table?.x ?? 0) + (table?.width ?? 0) - 16,
+      0
+    );
+  }
+});
+
+test('해가 바뀌어도 날짜가 칸을 넘지 않고 줄이 높아지지 않는다', async ({ page }) => {
+  await page.clock.setFixedTime('2027-01-05T03:00:00Z');
+
+  // 마지막 줄은 아래 선이 없어 낮다. 견주는 두 글은 그 앞에 둔다
+  const dates = ['2027-01-04T01:10:00Z', '2026-12-24T01:10:00Z'];
+
+  await fakeServer(page, {
+    signedIn: true,
+    posts: makePosts(3).map((post, index) => {
+      const at = dates[index] ?? post.createdAt;
+
+      return {
+        ...post,
+        createdAt: at,
+        requestedAt: at,
+        analysisLogs: [{ ...UPLOAD_FAILED, requestedAt: at }],
+      };
+    }),
+  });
+  await page.goto('/posts');
+  await expect(rows(page)).toHaveCount(3);
+
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+
+    const [thisYear, lastYear] = await Promise.all(
+      ['글 1', '글 2'].map((title) => row(page, title).boundingBox())
+    );
+
+    expect.soft(lastYear?.height, `${width}px에서 줄의 높이`).toBeCloseTo(thisYear?.height ?? 0, 0);
+
+    const outside = await row(page, '글 2').evaluate((element) =>
+      Array.from(element.querySelectorAll('time'))
+        .filter((time) => time.checkVisibility())
+        .map((time) => {
+          const cell = time.closest('td')?.getBoundingClientRect();
+          const { left, right } = time.getBoundingClientRect();
+
+          // 옆 칸의 글자와 붙어 보이지 않게 양쪽에 틈이 있어야 한다
+          return Math.min(left - (cell?.left ?? 0), (cell?.right ?? 0) - right);
+        })
+    );
+
+    expect.soft(outside, `${width}px에서 보이는 날짜`).toHaveLength(2);
+    expect.soft(Math.min(...outside), `${width}px에서 칸 안의 틈`).toBeGreaterThanOrEqual(4);
+  }
+});
