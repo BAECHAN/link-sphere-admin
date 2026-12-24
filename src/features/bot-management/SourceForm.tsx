@@ -33,7 +33,7 @@ type SourceFormProps = {
   defaultBotId?: string;
   onClose: () => void;
   onSaved: (values: SourceValues) => void;
-  onListed: (id: string) => void;
+  onListed: (source: FeedSource) => void;
 };
 
 export function SourceForm({

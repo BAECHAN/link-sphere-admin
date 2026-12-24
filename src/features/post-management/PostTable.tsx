@@ -7,13 +7,13 @@ import { Fragment, useRef, useState } from 'react';
 
 import { formatDateTime } from '@/shared/format-date';
 import { HostLink } from '@/shared/HostLink';
+import { SortHeader } from '@/shared/SortHeader';
 
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
 import type { PageSize } from './page-size';
 import type { PostSort } from './post-search';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
-import { SortHeader } from './SortHeader';
 import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
 
 type PostTableProps = {
@@ -153,8 +153,8 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
             </th>
             <SortHeader
               label="올린 날"
-              latest="LATEST"
-              oldest="OLDEST"
+              first="LATEST"
+              reversed="OLDEST"
               sort={sort}
               onSortChange={onSortChange}
               isCovered={selectedIds.length > 0}
@@ -162,8 +162,8 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
             />
             <SortHeader
               label="마지막 분석"
-              latest="ANALYSIS_LATEST"
-              oldest="ANALYSIS_OLDEST"
+              first="ANALYSIS_LATEST"
+              reversed="ANALYSIS_OLDEST"
               sort={sort}
               onSortChange={onSortChange}
               isCovered={selectedIds.length > 0}
