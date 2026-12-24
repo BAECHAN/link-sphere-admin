@@ -9,6 +9,7 @@ const post = (id: string, status: PostStatus): Post => ({
   isPrivate: false,
   hasSummary: false,
   createdAt: '2026-12-01T00:00:00Z',
+  analysisLogs: [],
 });
 const posts = [
   post('1', 'PROCESSING'),

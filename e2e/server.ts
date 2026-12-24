@@ -3,7 +3,7 @@ import type { BrowserContext, Page } from '@playwright/test';
 import type { components } from '../src/api/openapi.gen';
 
 type Account = components['schemas']['AccountResponse'];
-type Post = components['schemas']['PostAdminResponse'];
+export type Post = components['schemas']['PostAdminResponse'];
 
 const ADMIN: Account = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -46,6 +46,7 @@ export function makePosts(count: number, statuses: Post['status'][] = ['FAILED']
     hasSummary: false,
     createdAt: new Date(Date.UTC(2026, 11, 20) - index * 86_400_000).toISOString(),
     requestedAt: null,
+    analysisLogs: [],
   }));
 }
 
@@ -188,10 +189,22 @@ export async function fakeServer(
         state.posts.some((post) => post.id === id && RETRYABLE.includes(post.status))
       );
 
+      const requestedAt = new Date().toISOString();
+      const log: Post['analysisLogs'][number] = {
+        status: 'PROCESSING',
+        trigger: 'ADMIN',
+        requestedAt,
+      };
+
       state.retried.push(postIds);
       state.posts = state.posts.map((post) =>
         requestedIds.includes(post.id)
-          ? { ...post, status: 'PROCESSING', requestedAt: new Date().toISOString() }
+          ? {
+              ...post,
+              status: 'PROCESSING',
+              requestedAt,
+              analysisLogs: [log, ...post.analysisLogs],
+            }
           : post
       );
 

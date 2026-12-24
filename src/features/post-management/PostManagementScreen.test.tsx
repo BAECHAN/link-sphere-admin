@@ -23,6 +23,7 @@ const makePost = (id: number, changes: Partial<Post> = {}): Post => ({
   status: 'FAILED',
   hasSummary: false,
   createdAt: '2026-12-01T00:00:00Z',
+  analysisLogs: [],
   ...changes,
 });
 

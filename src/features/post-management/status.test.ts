@@ -1,6 +1,13 @@
 import { expect, it } from 'vitest';
 
-import { describeReason, isRetryable, type Post, type PostStatus } from './status';
+import {
+  type AnalysisLog,
+  describeLog,
+  describeReason,
+  isRetryable,
+  type Post,
+  type PostStatus,
+} from './status';
 
 const describe = (post: Partial<Post> & Pick<Post, 'status'>) =>
   describeReason({
@@ -8,6 +15,7 @@ const describe = (post: Partial<Post> & Pick<Post, 'status'>) =>
     isPrivate: false,
     hasSummary: false,
     createdAt: '2026-12-01T00:00:00Z',
+    analysisLogs: [],
     ...post,
   });
 
@@ -64,4 +72,37 @@ it.each<[string, Partial<Post> & Pick<Post, 'status'>]>([
   ],
 ])('이유를 "%s"로 알린다: %j', (expected, post) => {
   expect(describe(post)).toBe(expected);
+});
+
+it.each<[string, Partial<AnalysisLog> & Pick<AnalysisLog, 'status'>, { isLatest: boolean }]>([
+  ['요약을 만들었어요', { status: 'COMPLETED' }, { isLatest: true }],
+  ['지금 분석하고 있어요', { status: 'PROCESSING' }, { isLatest: true }],
+  ['1시간 넘게 끝나지 않았어요', { status: 'STALLED' }, { isLatest: true }],
+  ['끝나기 전에 다시 맡겼어요', { status: 'STALLED' }, { isLatest: false }],
+  ['본문을 못 읽었어요', { status: 'NOT_ANALYZED' }, { isLatest: true }],
+  [
+    '사이트가 접속을 막았어요',
+    { status: 'NOT_ANALYZED', reason: 'SITE_BLOCKED' },
+    { isLatest: true },
+  ],
+  ['AI가 요약을 비워 두고 끝냈어요', { status: 'SUMMARY_MISSING' }, { isLatest: false }],
+  [
+    'AI가 요약할 내용을 찾지 못했어요',
+    { status: 'INSUFFICIENT_CONTENT', reason: 'SUMMARY_EMPTY' },
+    { isLatest: true },
+  ],
+  [
+    '링크는 열렸지만 글자가 26자뿐이에요',
+    { status: 'INSUFFICIENT_CONTENT', reason: 'CONTENT_TOO_SHORT', contentLength: 26 },
+    { isLatest: false },
+  ],
+  [
+    'AI 사용량 한도에 걸렸어요',
+    { status: 'FAILED', reason: 'AI_QUOTA_EXCEEDED' },
+    { isLatest: false },
+  ],
+])('분석 한 번의 결과를 "%s"로 알린다: %j %j', (expected, log, { isLatest }) => {
+  expect(
+    describeLog({ trigger: 'ADMIN', requestedAt: '2026-12-24T00:00:00Z', ...log }, isLatest)
+  ).toBe(expected);
 });

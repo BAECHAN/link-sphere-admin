@@ -3,8 +3,9 @@ import { Button } from '@baechan/ui/atoms/button';
 import { Checkbox } from '@baechan/ui/atoms/checkbox';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { ExternalLink, Lock } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Fragment, useRef, useState } from 'react';
 
+import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
 import { formatDate, formatDateTime } from './format-date';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
@@ -18,6 +19,8 @@ type PostTableProps = {
 
 export function PostTable({ posts, disabled }: PostTableProps) {
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
+  /** 분석 기록을 펼친 글 */
+  const [openIds, setOpenIds] = useState<string[]>([]);
   const retry = useRetryAnalysis({ onSuccess: () => setCheckedIds([]) });
   const selectable = posts.filter(isRetryable);
   // 목록에서 사라졌거나 돌릴 수 없게 된 글은 뺀다. 보이지 않는 글을 함께 맡기지 않는다
@@ -119,15 +122,31 @@ export function PostTable({ posts, disabled }: PostTableProps) {
         <tbody>
           {posts.map((post) => {
             const isSelected = selectedIds.includes(post.id);
+            const isHistoryOpen = openIds.includes(post.id);
 
             return (
-              <PostRow
-                key={post.id}
-                post={post}
-                isSelected={isSelected}
-                disabled={isLocked}
-                onToggle={() => select(toggleOne(selectedIds, post.id))}
-              />
+              <Fragment key={post.id}>
+                <PostRow
+                  post={post}
+                  isSelected={isSelected}
+                  isHistoryOpen={isHistoryOpen}
+                  disabled={isLocked}
+                  onToggle={() => select(toggleOne(selectedIds, post.id))}
+                  onHistoryToggle={() => setOpenIds(toggleOne(openIds, post.id))}
+                />
+                {isHistoryOpen && (
+                  <tr className="[&>td]:border-stroke-neutral-weak [&>td]:pb-4 not-last:[&>td]:border-b">
+                    <td />
+                    {/* 좁은 화면에서는 글 칸이 마지막이다. 둘 중 하나만 보인다 */}
+                    <td className="pr-3 lg:hidden">
+                      <AnalysisHistory logs={post.analysisLogs} />
+                    </td>
+                    <td colSpan={4} className="pr-4 max-lg:hidden">
+                      <AnalysisHistory logs={post.analysisLogs} />
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
             );
           })}
         </tbody>
@@ -147,24 +166,44 @@ function headerState(selectedCount: number, selectableCount: number) {
 type PostRowProps = {
   post: Post;
   isSelected: boolean;
+  isHistoryOpen: boolean;
   disabled: boolean;
   onToggle: () => void;
+  onHistoryToggle: () => void;
 };
 
-function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
+function PostRow({
+  post,
+  isSelected,
+  isHistoryOpen,
+  disabled,
+  onToggle,
+  onHistoryToggle,
+}: PostRowProps) {
   const checkboxId = `post-${post.id}`;
   const titleClassName = 'line-clamp-2 font-medium lg:line-clamp-1';
   const uploadedAt = <time dateTime={post.createdAt}>{formatDate(post.createdAt)}</time>;
+  // 지금 링크의 본문을 못 읽어 분석을 맡기지 못했다. 못 읽었다는 기록은 있고, 링크를 바꾸기 전의 분석도 기록에 남아 있을 수 있다
+  const isNotAnalyzed = !post.requestedAt && post.analysisLogs.length > 0;
   const analyzedAt = post.requestedAt ? (
     <time dateTime={post.requestedAt}>{formatDateTime(post.requestedAt)}</time>
   ) : (
     NO_RECORD
   );
+  const historyButton = (
+    <HistoryButton
+      count={post.analysisLogs.length}
+      isOpen={isHistoryOpen}
+      onToggle={onHistoryToggle}
+    />
+  );
 
   return (
     <tr
       className={cn(
-        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5 not-last:[&>td]:border-b',
+        'relative align-top [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5',
+        // 펼친 기록은 글과 한 덩어리로 보이게 줄을 긋지 않는다
+        !isHistoryOpen && 'not-last:[&>td]:border-b',
         // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 좁은 화면에서는 글 칸이 마지막이다
         'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg',
         // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
@@ -215,15 +254,19 @@ function PostRow({ post, isSelected, disabled, onToggle }: PostRowProps) {
         <div className="mt-2 lg:hidden">
           <PostStatus post={post} />
           <p className="mt-1 text-xs text-fg-neutral-muted">
-            올린 날 {uploadedAt} · 마지막 분석 {analyzedAt}
+            올린 날 {uploadedAt} · 마지막 분석 {isNotAnalyzed ? '없음' : analyzedAt}
           </p>
+          {historyButton}
         </div>
       </td>
       <td className="pr-3 max-lg:hidden">
         <PostStatus post={post} />
       </td>
       <td className="text-fg-neutral-muted max-lg:hidden">{uploadedAt}</td>
-      <td className="text-fg-neutral-muted max-lg:hidden">{analyzedAt}</td>
+      <td className="text-fg-neutral-muted max-lg:hidden">
+        {isNotAnalyzed ? '분석 안 됨' : analyzedAt}
+        {historyButton}
+      </td>
     </tr>
   );
 }
