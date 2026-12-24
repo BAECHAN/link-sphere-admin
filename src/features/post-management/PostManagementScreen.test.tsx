@@ -135,6 +135,34 @@ it.each([
   expect(fetchMock.mock.calls.filter(([{ method }]) => method === 'POST')).toHaveLength(1);
 });
 
+it('미리 고른 글을 이어서 맡기지 못하면 앞서 맡긴 수를 읽어 주지 않는다', async () => {
+  const posts = [makePost(1), makePost(2)];
+  let respond: (response: Response) => void = () => {};
+  const { user } = renderScreen({
+    list: () => ok(pageOf(posts)),
+    retry: () =>
+      new Promise((resolve) => {
+        respond = resolve;
+      }),
+  });
+
+  await user.click(await screen.findByRole('checkbox', { name: '글 1' }));
+  await user.click(screen.getByRole('button', { name: '다시 분석하기' }));
+  await user.click(screen.getByRole('checkbox', { name: '글 2' }));
+  posts[0] = makePost(1, { status: 'PROCESSING' });
+  respond(ok({ requestedIds: ['1'], skippedIds: [] }));
+  await vi.waitFor(() =>
+    expect(screen.getByRole('button', { name: '다시 분석하기' })).toBeEnabled()
+  );
+  expect(document.body).toHaveTextContent('1건을 다시 분석하고 있어요. 1건 골랐어요');
+
+  await user.click(screen.getByRole('button', { name: '다시 분석하기' }));
+  respond(new Response('{}', { status: 500 }));
+  await vi.waitFor(() => expect(document.body).toHaveTextContent('다시 분석하지 못했어요'));
+  expect(document.body).not.toHaveTextContent('1건을 다시 분석하고 있어요');
+  expect(screen.getByRole('checkbox', { name: '글 2' })).toBeChecked();
+});
+
 it('맡긴 뒤 바뀐 상태를 받지 못하면 맡기기는 됐다고 알린다', async () => {
   let failing = false;
   const { user } = renderScreen({

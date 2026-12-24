@@ -7,11 +7,12 @@ import { RotateCw } from 'lucide-react';
 import { useEffect, useEffectEvent } from 'react';
 
 import { Pagination } from './Pagination';
-import { type PostSearch, TABS } from './post-search';
+import { type PostSearch, type PostSort, sortOf, TABS } from './post-search';
 import { PostFilter } from './PostFilter';
 import { PAGE_SIZE, usePosts, useRefreshPosts } from './posts';
 import { PostSearchForm } from './PostSearchForm';
 import { PostTable } from './PostTable';
+import { SortMenu } from './SortMenu';
 import { STATUS_INFO } from './status';
 
 type PostManagementScreenProps = {
@@ -23,7 +24,10 @@ type PostManagementScreenProps = {
 export function PostManagementScreen({ search, onSearchChange }: PostManagementScreenProps) {
   const { data, isError, isPending, isPlaceholderData, refetch } = usePosts(search);
   const refresh = useRefreshPosts();
-  const { q, page = 1 } = search;
+  const { tab, status, q, page = 1 } = search;
+  const sort = sortOf(search);
+  // 순서가 바뀌면 보던 쪽은 뜻이 없어 첫 쪽부터 본다
+  const changeSort = (next: PostSort) => onSearchChange({ tab, status, q, sort: next });
   const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / PAGE_SIZE));
   // 글이 줄었거나 주소를 고쳐 없는 쪽을 열었다
   const isPastEnd = data !== undefined && !isPlaceholderData && page > lastPage;
@@ -102,8 +106,18 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
         </EmptyState>
       )}
       {data && data.content.length > 0 && (
-        // key: 탭이나 쪽을 옮기면 골라 둔 것을 비운다
-        <PostTable key={JSON.stringify(search)} posts={data.content} disabled={isPlaceholderData} />
+        <>
+          <SortMenu sort={sort} onSortChange={changeSort} />
+          <PostTable
+            // 다른 목록으로 옮기면 새 표다. 정렬과 쪽은 넣지 않는다. 새로 그리면 방금 누른 머리글이 초점을 잃는다
+            key={JSON.stringify([tab, status, q])}
+            posts={data.content}
+            page={page}
+            sort={sort}
+            onSortChange={changeSort}
+            disabled={isPlaceholderData}
+          />
+        </>
       )}
       {data && data.totalCount > 0 && !isPastEnd && (
         <Pagination
