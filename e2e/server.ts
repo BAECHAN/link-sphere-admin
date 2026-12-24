@@ -4,6 +4,8 @@ import type { components } from '../src/api/openapi.gen';
 
 type Account = components['schemas']['AccountResponse'];
 export type Post = components['schemas']['PostAdminResponse'];
+type Feed = components['schemas']['FeedAdminResponse'];
+export type FeedSource = Feed['sources'][number];
 
 const ADMIN: Account = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -124,6 +126,29 @@ function countByStatus(posts: Post[]) {
   return counts;
 }
 
+const botId = (index: number) => `00000000-0000-0000-0002-${String(index).padStart(12, '0')}`;
+
+export const BOTS: Feed['bots'] = [
+  { id: botId(1), nickname: '링크봇', topic: '개발과 IT 전반' },
+  { id: botId(2), nickname: '프론트봇', topic: '웹 프론트엔드, 브라우저, UI·UX' },
+];
+
+/** 이름과 바꿀 값만 적어 출처를 만든다. 적지 않으면 링크봇의 정상 출처다. */
+export const makeSources = (sources: Partial<FeedSource>[]): FeedSource[] =>
+  sources.map((source, index) => ({
+    id: `00000000-0000-0000-0003-${String(index + 1).padStart(12, '0')}`,
+    name: `출처 ${index + 1}`,
+    url: `https://feed${index + 1}.example.com/rss`,
+    botId: botId(1),
+    enabled: true,
+    lastFetchedAt: '2026-12-22T22:00:00Z',
+    lastError: null,
+    lastErrorAt: null,
+    postCount: 0,
+    lastPostedAt: null,
+    ...source,
+  }));
+
 type FakeServerOptions = {
   /** false면 비밀번호가 맞아도 로그인되지 않는다 */
   isAdmin?: boolean;
@@ -131,12 +156,18 @@ type FakeServerOptions = {
   signedIn?: boolean;
   /** 최신 글부터 적는다 */
   posts?: Post[];
+  sources?: FeedSource[];
 };
 
 /** 서버의 인증을 흉내 낸다. 토큰을 만료시키거나 로그인을 끊어 볼 수 있다. 탭을 여러 개 쓰면 context를 넘긴다. */
 export async function fakeServer(
   target: Page | BrowserContext,
-  { isAdmin = true, signedIn = false, posts = makePosts(3) }: FakeServerOptions = {}
+  {
+    isAdmin = true,
+    signedIn = false,
+    posts = makePosts(3),
+    sources = makeSources([{}]),
+  }: FakeServerOptions = {}
 ) {
   const state = {
     cookie: signedIn,
@@ -149,6 +180,9 @@ export async function fakeServer(
     listed: [] as URLSearchParams[],
     /** 다시 맡긴 요청마다 보낸 글 */
     retried: [] as string[][],
+    feed: { bots: BOTS, sources } as Feed,
+    /** 봇 관리에서 보낸 요청. "PUT /admin/feed/source/…" */
+    feedRequests: [] as string[],
   };
 
   const issueToken = () => {
@@ -260,7 +294,98 @@ export async function fakeServer(
       return ok({ requestedIds, skippedIds: postIds.filter((id) => !requestedIds.includes(id)) });
     }
 
+    if (path.startsWith('/admin/feed')) {
+      return handleFeed(request.method(), path, request.postDataJSON());
+    }
+
     return fail(404, 'NOT_FOUND');
+
+    /** 주소에 실패 code를 적으면(https://blog.example.com/FEED_EMPTY) 그 이유로 거절한다 */
+    function handleFeed(method: string, path: string, body: Record<string, string>) {
+      const { feed } = state;
+      const id = path.split('/')[4];
+      const source = feed.sources.find((item) => item.id === id);
+      const failure = body?.url?.match(/[A-Z]+(_[A-Z]+)+$/)?.[0];
+      const replaceSource = (changes: Partial<FeedSource>) => {
+        feed.sources = feed.sources.map((item) =>
+          item.id === id ? { ...item, ...changes } : item
+        );
+
+        return ok();
+      };
+
+      state.feedRequests.push(`${method} ${path}`);
+
+      if (path === '/admin/feed') {
+        return ok(feed);
+      }
+
+      if (path.startsWith('/admin/feed/bot/')) {
+        state.feed = {
+          ...feed,
+          bots: feed.bots.map((bot) => (bot.id === id ? { ...bot, topic: body.topic ?? '' } : bot)),
+        };
+
+        return ok();
+      }
+
+      if (failure) {
+        return fail(failure === 'DUPLICATE_FEED_SOURCE' ? 409 : 400, failure);
+      }
+
+      const url = `${body?.url}/feed.xml`;
+
+      if (path === '/admin/feed/source/check') {
+        return ok({ url, name: '예시 블로그', recentTitles: ['첫째 글', '둘째 글'] });
+      }
+
+      if (method === 'POST') {
+        const [created] = makeSources([
+          {
+            ...body,
+            url,
+            id: `00000000-0000-0000-0004-${String(Date.now()).slice(-12)}`,
+            lastFetchedAt: null,
+          },
+        ]);
+
+        if (created) {
+          feed.sources = [...feed.sources, created];
+        }
+
+        return route.fulfill({
+          status: 201,
+          json: { status: 201, message: 'Created', data: { id: created?.id } },
+        });
+      }
+
+      if (!source) {
+        return fail(404, 'FEED_SOURCE_NOT_FOUND');
+      }
+
+      if (method === 'DELETE') {
+        feed.sources = feed.sources.filter((item) => item !== source);
+
+        return ok();
+      }
+
+      if (path.endsWith('/enabled')) {
+        return replaceSource({ enabled: Boolean(body.enabled) });
+      }
+
+      return replaceSource(
+        body.url === source.url
+          ? { name: body.name, botId: body.botId }
+          : {
+              name: body.name,
+              botId: body.botId,
+              url,
+              lastFetchedAt: null,
+              lastError: null,
+              lastErrorAt: null,
+            }
+      );
+    }
   });
 
   return {
