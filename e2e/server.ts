@@ -24,6 +24,12 @@ const COUNT_KEYS = {
   INSUFFICIENT_CONTENT: 'insufficientContent',
   COMPLETED: 'completed',
 } as const;
+/** 운영의 방화벽(WAF)은 주소의 조건이 이보다 길면 막는다(AWS 기본 규칙 SizeRestrictions_QUERYSTRING) */
+const MAX_QUERY_BYTES = 2_048;
+
+/** 서버가 한 번에 다시 맡아 주는 최대 수 */
+const MAX_RETRY = 50;
+
 const RETRYABLE: Post['status'][] = [
   'FAILED',
   'SUMMARY_MISSING',
@@ -164,10 +170,15 @@ export async function fakeServer(
 
   await target.route('**/api/**', async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname.replace('/api', '');
+    const { pathname, search } = new URL(request.url());
+    const path = pathname.replace('/api', '');
     const ok = (data?: unknown) => route.fulfill({ json: { status: 200, message: 'OK', data } });
     const fail = (status: number, code: string, details = {}) =>
       route.fulfill({ status, json: { status, code, message: code, ...details } });
+
+    if (search.length - 1 > MAX_QUERY_BYTES) {
+      return route.fulfill({ status: 403, contentType: 'text/html', body: '<html></html>' });
+    }
 
     if (path === '/auth/admin/login') {
       if (request.postDataJSON().password !== 'correct' || !isAdmin) {
@@ -202,7 +213,8 @@ export async function fakeServer(
     if (path === '/admin/post') {
       const params = new URL(request.url()).searchParams;
       const found = sortPosts(findPosts(state.posts, params), params);
-      const size = Number(params.get('size') ?? 10);
+      // ids로 찾으면 개수와 상관없이 모두 준다
+      const size = params.has('ids') ? found.length : Number(params.get('size') ?? 10);
       const start = (Number(params.get('page') ?? 1) - 1) * size;
 
       state.listed.push(params);
@@ -217,6 +229,11 @@ export async function fakeServer(
 
     if (path === '/admin/post/ai-analysis') {
       const { postIds } = request.postDataJSON() as { postIds: string[] };
+
+      if (postIds.length > MAX_RETRY) {
+        return fail(400, 'INVALID_INPUT');
+      }
+
       const requestedIds = postIds.filter((id) =>
         state.posts.some((post) => post.id === id && RETRYABLE.includes(post.status))
       );

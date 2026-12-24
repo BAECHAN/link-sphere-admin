@@ -7,6 +7,7 @@ import { Fragment, useRef, useState } from 'react';
 
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
 import { formatDateTime } from './format-date';
+import type { PageSize } from './page-size';
 import type { PostSort } from './post-search';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
@@ -16,19 +17,20 @@ import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from '
 type PostTableProps = {
   posts: Post[];
   page: number;
+  pageSize: PageSize;
   sort: PostSort;
   onSortChange: (sort: PostSort) => void;
   /** 다른 목록을 받는 동안 앞의 목록을 흐리게 남겨 둘 때 켠다 */
   disabled: boolean;
 };
 
-export function PostTable({ posts, page, sort, onSortChange, disabled }: PostTableProps) {
+export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled }: PostTableProps) {
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   /** 분석 기록을 펼친 글 */
   const [openIds, setOpenIds] = useState<string[]>([]);
   /** 건너뛴 글 없이 맡긴 수. 화면 읽기 프로그램에 읽어 준다 */
   const [retriedCount, setRetriedCount] = useState(0);
-  const [shown, setShown] = useState({ page, sort });
+  const [shown, setShown] = useState({ page, pageSize, sort });
   const retry = useRetryAnalysis({
     onSuccess: ({ requestedIds, skippedIds }) => {
       // 기다리는 동안 새로 고른 글은 남긴다
@@ -40,10 +42,10 @@ export function PostTable({ posts, page, sort, onSortChange, disabled }: PostTab
     },
   });
 
-  // 쪽이나 정렬을 바꾸면 고른 글과 펼친 기록을 비운다
+  // 쪽이나 보기 개수나 정렬을 바꾸면 고른 글과 펼친 기록을 비운다
   // (https://react.dev/reference/react/useState#storing-information-from-previous-renders)
-  if (shown.page !== page || shown.sort !== sort) {
-    setShown({ page, sort });
+  if (shown.page !== page || shown.pageSize !== pageSize || shown.sort !== sort) {
+    setShown({ page, pageSize, sort });
     setCheckedIds([]);
     setOpenIds([]);
     setRetriedCount(0);

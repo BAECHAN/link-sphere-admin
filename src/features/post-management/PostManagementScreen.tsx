@@ -6,10 +6,12 @@ import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { RotateCw } from 'lucide-react';
 import { useEffect, useEffectEvent } from 'react';
 
+import { type PageSize, PAGE_SIZES, pageAfterResize, usePageSize } from './page-size';
+import { PageSizeSelect } from './PageSizeSelect';
 import { Pagination } from './Pagination';
 import { type PostSearch, type PostSort, sortOf, TABS } from './post-search';
 import { PostFilter } from './PostFilter';
-import { PAGE_SIZE, usePosts, useRefreshPosts } from './posts';
+import { usePosts, useRefreshPosts } from './posts';
 import { PostSearchForm } from './PostSearchForm';
 import { PostTable } from './PostTable';
 import { SortMenu } from './SortMenu';
@@ -22,13 +24,19 @@ type PostManagementScreenProps = {
 };
 
 export function PostManagementScreen({ search, onSearchChange }: PostManagementScreenProps) {
-  const { data, isError, isPending, isPlaceholderData, refetch } = usePosts(search);
+  const [pageSize, setPageSize] = usePageSize();
+  const { data, isError, isPending, isPlaceholderData, refetch } = usePosts(search, pageSize);
   const refresh = useRefreshPosts();
   const { tab, status, q, page = 1 } = search;
   const sort = sortOf(search);
   // 순서가 바뀌면 보던 쪽은 뜻이 없어 첫 쪽부터 본다
   const changeSort = (next: PostSort) => onSearchChange({ tab, status, q, sort: next });
-  const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / PAGE_SIZE));
+  // 개수는 주소에 없어, 히스토리에 칸을 더하면 뒤로 가기가 다른 글을 보여 준다
+  const changePageSize = (next: PageSize) => {
+    setPageSize(next);
+    onSearchChange({ ...search, page: pageAfterResize(page, pageSize, next) }, { replace: true });
+  };
+  const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / pageSize));
   // 글이 줄었거나 주소를 고쳐 없는 쪽을 열었다
   const isPastEnd = data !== undefined && !isPlaceholderData && page > lastPage;
   // 옮겨 갈 목록을 받는 동안 보여 줄 앞 목록이 없다
@@ -61,7 +69,9 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
           aria-label="새로고침"
           className="lg:order-last"
           // 아직 받은 목록이 없으면 그 요청을 다시 보낸다
-          onClick={() => (data && !isPlaceholderData ? refresh.mutate(search) : void refetch())}
+          onClick={() =>
+            data && !isPlaceholderData ? refresh.mutate({ search, pageSize }) : void refetch()
+          }
         >
           <RotateCw
             aria-hidden
@@ -109,10 +119,12 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
         <>
           <SortMenu sort={sort} onSortChange={changeSort} />
           <PostTable
-            // 다른 목록으로 옮기면 새 표다. 정렬과 쪽은 넣지 않는다. 새로 그리면 방금 누른 머리글이 초점을 잃는다
+            // 다른 목록으로 옮기면 새 표다. 정렬과 쪽과 보기 개수는 넣지 않는다. 새로 그리면 방금 누른 머리글이 초점을
+            // 잃고, 맡기는 중인 글의 잠금이 풀린다
             key={JSON.stringify([tab, status, q])}
             posts={data.content}
             page={page}
+            pageSize={pageSize}
             sort={sort}
             onSortChange={changeSort}
             disabled={isPlaceholderData}
@@ -120,12 +132,23 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
         </>
       )}
       {data && data.totalCount > 0 && !isPastEnd && (
-        <Pagination
-          // 다음 쪽을 받는 동안에는 앞 목록의 쪽 수다. 지금 쪽이 그보다 뒤면 거기까지는 있는 것으로 보인다
-          last={Math.max(lastPage, page)}
-          current={page}
-          onSelect={(next) => onSearchChange({ ...search, page: next })}
-        />
+        // 양옆 칸의 폭이 같아 쪽 번호가 가운데에 온다. 폰에서는 폭이 모자라 두 줄로 놓는다
+        <div className="mt-4 flex flex-col items-center gap-2 md:mt-3 md:grid md:grid-cols-[1fr_auto_1fr] lg:mt-2">
+          <div className="md:col-start-2">
+            <Pagination
+              // 다음 쪽을 받는 동안에는 앞 목록의 쪽 수다. 지금 쪽이 그보다 뒤면 거기까지는 있는 것으로 보인다
+              last={Math.max(lastPage, page)}
+              current={page}
+              onSelect={(next) => onSearchChange({ ...search, page: next })}
+            />
+          </div>
+          {/* 가장 적게 보는 개수로도 한 쪽이면 바꿔도 달라지는 것이 없다 */}
+          {data.totalCount > PAGE_SIZES[0] && (
+            <div className="md:justify-self-end">
+              <PageSizeSelect pageSize={pageSize} onPageSizeChange={changePageSize} />
+            </div>
+          )}
+        </div>
       )}
     </div>
   );

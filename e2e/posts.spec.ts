@@ -20,6 +20,18 @@ const historyButton = (page: Page, title: string) =>
 const sortButton = (page: Page, name: string) =>
   page.getByRole('columnheader', { name }).getByRole('button', { name });
 const sortMenu = (page: Page) => page.getByRole('combobox', { name: '정렬' });
+const pageSizeMenu = (page: Page) => page.getByRole('combobox', { name: '한 쪽에 볼 글 수' });
+const choosePageSize = async (page: Page, size: 10 | 50) => {
+  const option = page.getByRole('option', { name: `${size}개씩 보기` });
+
+  // 부품이 닫은 직후 0.4초 동안은 다시 열지 않는다
+  await expect(async () => {
+    await pageSizeMenu(page).click();
+    await expect(option).toBeVisible({ timeout: 300 });
+  }).toPass();
+  await option.click();
+  await expect(pageSizeMenu(page)).toHaveText(`${size}개씩 보기`);
+};
 const histories = (page: Page) => page.getByRole('list', { name: '분석 기록' });
 
 const UPLOAD_FAILED: Post['analysisLogs'][number] = {
@@ -1148,4 +1160,197 @@ test('맡기지 못하면 맡기려던 글과 새로 고른 글이 모두 남고
   await expect(page.getByRole('button', { name: '다시 분석하기' })).toBeEnabled();
   await expect(page.getByRole('checkbox', { name: '글 11' })).toBeChecked();
   await expect(selected(page)).toContainText('1건 골랐어요');
+});
+
+test('50개씩 보면 보이는 글을 모두 골라 한 번에 맡기고, 결과도 그 자리에서 확인한다', async ({
+  page,
+}) => {
+  await page.clock.install();
+
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(83) });
+
+  await page.goto('/posts?tab=retryable');
+  await expect(rows(page)).toHaveCount(10);
+  await choosePageSize(page, 50);
+  await expect(rows(page)).toHaveCount(50);
+  await expect(pageButton(page, '2 쪽')).toBeVisible();
+  await expect(pageButton(page, '3 쪽')).toHaveCount(0);
+
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await expect(selected(page)).toContainText('50건 골랐어요');
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(page.getByRole('status')).toHaveText('50건을 다시 분석하고 있어요.');
+  await expect(rows(page).filter({ hasText: '처리 중' })).toHaveCount(50);
+  await expect(notices(page)).toHaveCount(0);
+  expect(server.state.retried.map((ids) => ids.length)).toEqual([50]);
+
+  // 상태를 다시 확인해도 보던 순서 그대로 50건이다
+  server.updatePost('글 1', { status: 'COMPLETED', hasSummary: true });
+  server.updatePost('글 50', { status: 'COMPLETED', hasSummary: true });
+  await page.clock.runFor(5_000);
+  await expect(row(page, '글 1')).toContainText('이 화면에서 분석했어요');
+  await expect(row(page, '글 50')).toContainText('이 화면에서 분석했어요');
+  await expect(rows(page)).toHaveCount(50);
+  await expect(rows(page).first()).toContainText('글 1');
+  await expect(rows(page).last()).toContainText('글 50');
+
+  // 개수를 바꿔도 같은 목록이라 맡긴 글이 남는다
+  await choosePageSize(page, 10);
+  await expect(rows(page)).toHaveCount(10);
+  await expect(row(page, '글 2')).toContainText('처리 중');
+  await choosePageSize(page, 50);
+  await expect(row(page, '글 49')).toContainText('처리 중');
+
+  await pageButton(page, '다음 쪽').click();
+  await expect(rows(page)).toHaveCount(33);
+  await expect(row(page, '글 51')).toBeVisible();
+
+  // 새로고침하면 맡긴 글이 빠지고, 개수는 그대로다
+  await pageButton(page, '이전 쪽').click();
+  await expect(rows(page)).toHaveCount(50);
+  await page.getByRole('button', { name: '새로고침' }).click();
+  await expect(rows(page)).toHaveCount(33);
+  await expect(rows(page).first()).toContainText('글 51');
+});
+
+test('고른 보기 개수는 새로고침하거나 새 탭을 열어도 남는다', async ({ page, context }) => {
+  await fakeServer(context, { signedIn: true, posts: makePosts(60) });
+  await page.goto('/posts');
+  await choosePageSize(page, 50);
+  await expect(rows(page)).toHaveCount(50);
+
+  await page.reload();
+  await expect(rows(page)).toHaveCount(50);
+
+  const newTab = await context.newPage();
+
+  await newTab.goto('/posts?tab=retryable');
+  await expect(rows(newTab)).toHaveCount(50);
+  await expect(pageSizeMenu(newTab)).toHaveText('50개씩 보기');
+});
+
+test('보기 개수를 바꾸면 보던 첫 글이 있는 쪽이 열리고 골라 둔 글은 풀린다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+  await page.goto('/posts?page=8');
+  await pageButton(page, '7 쪽').click();
+  await page.getByRole('checkbox', { name: '글 61' }).click();
+  await expect(selected(page)).toContainText('1건 골랐어요');
+
+  await choosePageSize(page, 50);
+  await expect(page).toHaveURL('/posts?page=2');
+  await expect(rows(page)).toHaveCount(50);
+  await expect(row(page, '글 61')).toBeVisible();
+  await expect(selected(page)).toHaveCount(0);
+  await expect(page.getByRole('checkbox', { name: '글 61' })).not.toBeChecked();
+  await expect(pageSizeMenu(page)).toBeFocused();
+
+  await choosePageSize(page, 10);
+  await expect(page).toHaveURL('/posts?page=6');
+  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page).first()).toContainText('글 51');
+
+  // 개수를 바꾼 것은 뒤로 가기에 남지 않는다. 바꾸기 전에 있던 쪽으로 간다
+  await page.goBack();
+  await expect(page).toHaveURL('/posts?page=8');
+  await expect(rows(page).first()).toContainText('글 71');
+});
+
+test('글이 10건 이하면 보기 개수를 고르는 칸이 없다', async ({ page }) => {
+  await fakeServer(page, {
+    signedIn: true,
+    posts: makePosts(12, ['FAILED', 'FAILED', 'FAILED', 'FAILED', 'FAILED', 'COMPLETED']),
+  });
+  await page.goto('/posts');
+  await choosePageSize(page, 50);
+  await expect(rows(page)).toHaveCount(12);
+  // 다시 10개로 줄일 수 있어야 한다
+  await expect(pageSizeMenu(page)).toBeVisible();
+
+  await tab(page, /^재분석 가능 10$/).click();
+  await expect(rows(page)).toHaveCount(10);
+  await expect(pageSizeMenu(page)).toHaveCount(0);
+});
+
+test('보기 개수는 PC에서 쪽 번호 줄의 오른쪽 끝, 폰에서 그 아랫줄 가운데에 있다', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(1_200) });
+
+  const centerOf = (box: { x: number; width: number }) => box.x + box.width / 2;
+
+  for (const [width, isWide] of [
+    [320, false],
+    [393, false],
+    [768, true],
+    [1024, true],
+    [1512, true],
+  ] as const) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/posts?page=60');
+    await expect(rows(page)).toHaveCount(10);
+
+    const [nav, menu, table] = await Promise.all([
+      page.getByRole('navigation', { name: '쪽 이동' }).boundingBox(),
+      pageSizeMenu(page).boundingBox(),
+      page.locator('[data-scroll-restoration-id="post-table"]').boundingBox(),
+    ]);
+
+    if (!nav || !menu || !table) {
+      throw new Error('쪽 번호, 보기 개수, 표가 모두 보여야 한다');
+    }
+
+    expect.soft(centerOf(nav), `${width}px에서 쪽 번호의 가운데`).toBeCloseTo(centerOf(table), 0);
+
+    if (isWide) {
+      expect.soft(menu.x + menu.width, `${width}px`).toBeCloseTo(table.x + table.width, 0);
+      expect.soft(menu.y, `${width}px`).toBeCloseTo(nav.y, 0);
+      expect.soft(menu.x, `${width}px`).toBeGreaterThan(nav.x + nav.width);
+    } else {
+      expect.soft(centerOf(menu), `${width}px`).toBeCloseTo(centerOf(table), 0);
+      expect.soft(menu.y, `${width}px`).toBeGreaterThanOrEqual(nav.y + nav.height);
+    }
+
+    expect
+      .soft(await page.evaluate(() => document.documentElement.scrollWidth), `${width}px`)
+      .toBeLessThanOrEqual(width);
+  }
+});
+
+test('50개씩 봐도 PC에서는 표 안에서만 스크롤되고 쪽 번호는 늘 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 1512, height: 829 });
+  await fakeServer(page, { signedIn: true, posts: makePosts(120) });
+  await page.goto('/posts?tab=retryable');
+  await choosePageSize(page, 50);
+  await expect(rows(page)).toHaveCount(50);
+
+  const { page: pageOverflow, table } = await overflow(page);
+
+  expect(pageOverflow).toBe(0);
+  expect(table).toBeGreaterThan(0);
+  await expect(pageButton(page, '다음 쪽')).toBeInViewport({ ratio: 1 });
+  await expect(pageSizeMenu(page)).toBeInViewport({ ratio: 1 });
+  await rows(page).last().scrollIntoViewIfNeeded();
+  await expect(page.getByRole('columnheader', { name: '글', exact: true })).toBeInViewport({
+    ratio: 1,
+  });
+  await expectAccessible(page);
+});
+
+test('맡긴 응답이 오기 전에 보기 개수를 바꿔도 맡긴 글은 잠겨 있다', async ({ page }) => {
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(12) });
+  const respond = await holdRetry(page);
+
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '글 1', exact: true }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await choosePageSize(page, 50);
+  await expect(rows(page)).toHaveCount(12);
+  await expect(page.getByRole('checkbox', { name: '글 1', exact: true })).toBeDisabled();
+  await page.getByRole('checkbox', { name: '글 12' }).click();
+  await expect(page.getByRole('button', { name: '맡기는 중' })).toBeDisabled();
+
+  respond();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+  await expect(selected(page)).toContainText('1건 골랐어요');
+  expect(server.state.retried.map((ids) => ids.length)).toEqual([1]);
 });
