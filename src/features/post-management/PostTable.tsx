@@ -263,7 +263,7 @@ function PostRow({
             )}
           </div>
         )}
-        {/* 좁은 화면에서는 나머지 칸을 글 아래로 모은다. 옆 메뉴가 나오는 폭(md)에서는 메뉴를 빼면 칸이 다 들어가지 않아 lg로 가른다 */}
+        {/* 좁은 화면에서는 나머지 칸을 글 아래로 모은다. 위쪽 메뉴가 나오는 폭(md)에서 칸을 나누면 제목이 너무 좁아져 lg로 가른다 */}
         <div className="mt-2 lg:hidden">
           <PostStatus post={post} />
           <p className="mt-1 text-xs text-fg-neutral-muted">

@@ -151,3 +151,79 @@ test('메뉴에서 로그아웃하고 다시 로그인한 뒤 뒤로 가도 메�
   await expect(openButton(page)).toBeVisible();
   await expect(menu(page)).toHaveCount(0);
 });
+
+for (const width of [768, 1280]) {
+  test(`넓은 화면에서는 메뉴와 계정이 본문 위 한 줄에 있다: ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await fakeServer(page, { signedIn: true });
+    await page.goto('/posts');
+
+    const header = page.getByRole('banner');
+    const siteName = header.getByRole('link', { name: 'LinkSphere 관리자' });
+    const link = header.getByRole('link', { name: '글 관리' });
+    const logout = header.getByRole('button', { name: '로그아웃' });
+
+    await expect(openButton(page)).toBeHidden();
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    await expect(header.getByText('관리자', { exact: true })).toBeVisible();
+
+    const headerBox = (await header.boundingBox())!;
+    const siteNameBox = (await siteName.boundingBox())!;
+    const logoutBox = (await logout.boundingBox())!;
+    const titleBox = (await page.getByRole('heading', { name: '글 관리' }).boundingBox())!;
+    const tableBox = (await page.getByRole('table').boundingBox())!;
+
+    expect(headerBox).toEqual({ x: 0, y: 0, width, height: 48 });
+    // 지금 메뉴의 밑줄이 메뉴 줄의 아래 선에 겹친다
+    expect(await link.boundingBox()).toMatchObject({ y: 0, height: 48 });
+    expect(titleBox.y).toBeGreaterThanOrEqual(48);
+    // 메뉴의 양 끝이 본문의 양 끝과 맞는다
+    expect(titleBox.x).toBeCloseTo(siteNameBox.x, 0);
+    expect(tableBox.x + tableBox.width).toBeLessThanOrEqual(logoutBox.x + logoutBox.width);
+    expect(logoutBox.x + logoutBox.width - (tableBox.x + tableBox.width)).toBeLessThanOrEqual(1);
+
+    for (const item of [siteName, link, logout]) {
+      const box = (await item.boundingBox())!;
+
+      expect(Math.abs(box.y + box.height / 2 - 24)).toBeLessThanOrEqual(1);
+    }
+
+    await expectAccessible(page);
+  });
+}
+
+test('계정 이름이 길어도 위쪽 메뉴가 두 줄로 꺾이지 않는다', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 800 });
+  await fakeServer(page, { signedIn: true });
+  await page.route('**/api/auth/account', (route) =>
+    route.fulfill({
+      json: {
+        status: 200,
+        message: 'OK',
+        data: {
+          id: '00000000-0000-0000-0000-000000000001',
+          email: `${'long-address'.repeat(5)}@example.com`,
+          nickname: null,
+          role: 'ADMIN',
+          emailVerified: true,
+          image: null,
+        },
+      },
+    })
+  );
+  await page.goto('/posts');
+
+  const link = page.getByRole('banner').getByRole('link', { name: '글 관리' });
+
+  await expect(page.getByRole('banner').getByText('long-address')).toBeVisible();
+  // 글자가 차지한 줄의 수
+  expect(
+    await link.evaluate((element) => {
+      const range = document.createRange();
+
+      range.selectNodeContents(element.lastChild!);
+
+      return range.getClientRects().length;
+    })
+  ).toBe(1);
+});

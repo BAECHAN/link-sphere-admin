@@ -19,7 +19,7 @@ export function Pagination({ current, last, onSelect }: PaginationProps) {
     // 폭 320px에서는 간격이 있으면 넘친다
     <nav
       aria-label="쪽 이동"
-      className="mt-4 flex items-center justify-center gap-1 max-[22rem]:gap-0 lg:mt-3"
+      className="mt-4 flex items-center justify-center gap-1 max-[22rem]:gap-0 md:mt-3 lg:mt-2"
     >
       <StepButton label="이전 쪽" target={current - 1} last={last} onSelect={onSelect} />
       {/* 둘 중 하나만 보인다 */}

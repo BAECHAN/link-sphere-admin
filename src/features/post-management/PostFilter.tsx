@@ -24,7 +24,7 @@ export function PostFilter({ selected, counts, onSelect }: PostFilterProps) {
   const statuses = selected.tab ? TABS[selected.tab].statuses : [];
 
   return (
-    <div className="my-4">
+    <div className="my-4 md:my-3">
       <div
         role="group"
         aria-label="묶음"
@@ -48,7 +48,7 @@ export function PostFilter({ selected, counts, onSelect }: PostFilterProps) {
         ))}
       </div>
       {statuses.length > 1 && (
-        <div role="group" aria-label="상태" className="mt-3 flex flex-wrap gap-2">
+        <div role="group" aria-label="상태" className="mt-3 flex flex-wrap gap-2 md:mt-2">
           {statuses.map((status) => (
             <FilterChip
               key={status}

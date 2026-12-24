@@ -42,8 +42,8 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
 
   return (
     // 폰에서는 고른 글의 막대가 화면 아래에 붙는다. 목록 끝이 가리지 않게 그만큼 비워 둔다.
-    // PC에서는 창 높이에서 틀(AdminLayout)의 위아래 여백 2.5rem을 뺀 만큼만 쓰고, 넘치면 표가 줄어든다
-    <div className="mx-auto max-w-6xl max-md:pb-20 fit-height:flex fit-height:h-[calc(100svh-2.5rem)] fit-height:flex-col">
+    // PC에서는 창 높이에서 틀(AdminLayout)의 위쪽 메뉴와 위아래 여백 5rem을 뺀 만큼만 쓰고, 넘치면 표가 줄어든다
+    <div className="mx-auto max-w-6xl max-md:pb-20 fit-height:flex fit-height:h-[calc(100svh-5rem)] fit-height:flex-col">
       <div className="flex flex-wrap items-start gap-x-3">
         <div className="flex-1">
           <h1 className="text-screen-title">글 관리</h1>
@@ -69,7 +69,7 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
         <PostSearchForm query={q} onSearch={(next) => onSearchChange({ q: next })} />
       </div>
       {q ? (
-        <p role="status" className="my-4 text-sm">
+        <p role="status" className="my-4 text-sm md:my-3">
           <b className="break-all">‘{q}’</b>{' '}
           {data && !isPlaceholderData ? (
             <>
