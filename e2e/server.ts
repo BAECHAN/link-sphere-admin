@@ -74,6 +74,38 @@ function findPosts(posts: Post[], params: URLSearchParams) {
   );
 }
 
+/** 서버의 정렬. 받은 글은 올린 날 최신순이다. 분석한 적 없는 글은 어느 방향이든 맨 뒤다. */
+function sortPosts(posts: Post[], params: URLSearchParams) {
+  const sort = params.get('sort') ?? 'LATEST';
+
+  // ids로 찾으면 정렬을 보지 않는다
+  if (sort === 'LATEST' || params.has('ids')) {
+    return posts;
+  }
+
+  if (sort === 'OLDEST') {
+    return posts.toReversed();
+  }
+
+  const openedAt = Date.parse(params.get('openedAt') ?? '');
+  const rank = ({ requestedAt }: Post) => {
+    if (!requestedAt) {
+      return Infinity;
+    }
+
+    const at = Date.parse(requestedAt);
+
+    // 목록을 연 뒤에 다시 맡긴 글은 맨 앞에 둔다
+    if (at >= openedAt) {
+      return -Infinity;
+    }
+
+    return sort === 'ANALYSIS_LATEST' ? -at : at;
+  };
+
+  return posts.toSorted((a, b) => (rank(a) === rank(b) ? 0 : rank(a) - rank(b)));
+}
+
 function countByStatus(posts: Post[]) {
   const counts = Object.fromEntries(Object.values(COUNT_KEYS).map((key) => [key, 0]));
 
@@ -169,7 +201,7 @@ export async function fakeServer(
 
     if (path === '/admin/post') {
       const params = new URL(request.url()).searchParams;
-      const found = findPosts(state.posts, params);
+      const found = sortPosts(findPosts(state.posts, params), params);
       const size = Number(params.get('size') ?? 10);
       const start = (Number(params.get('page') ?? 1) - 1) * size;
 

@@ -17,6 +17,9 @@ const notices = (page: Page) => page.locator('[data-sonner-toast]');
 const searchBox = (page: Page) => page.getByRole('textbox', { name: '글 검색' });
 const historyButton = (page: Page, title: string) =>
   row(page, title).getByRole('button', { name: /^기록 \d+건$/ });
+const sortButton = (page: Page, name: string) =>
+  page.getByRole('columnheader', { name }).getByRole('button', { name });
+const sortMenu = (page: Page) => page.getByRole('combobox', { name: '정렬' });
 const histories = (page: Page) => page.getByRole('list', { name: '분석 기록' });
 
 const UPLOAD_FAILED: Post['analysisLogs'][number] = {
@@ -832,4 +835,317 @@ test('해가 바뀌어도 날짜가 칸을 넘지 않고 줄이 높아지지 않
     expect.soft(outside, `${width}px에서 보이는 날짜`).toHaveLength(2);
     expect.soft(Math.min(...outside), `${width}px에서 칸 안의 틈`).toBeGreaterThanOrEqual(4);
   }
+});
+
+const DESKTOP = { width: 1280, height: 900 };
+/** 올린 날과 마지막 분석의 순서가 다른 글 네 건. 글 4는 분석한 적이 없다 */
+const postsAnalyzedInMixedOrder = (status: Post['status']) =>
+  makePosts(4, [status]).map((post, index) => ({
+    ...post,
+    requestedAt: [
+      '2026-12-21T00:00:00Z',
+      '2026-12-23T00:00:00Z',
+      '2026-12-22T00:00:00Z',
+      undefined,
+    ][index],
+  }));
+
+test('결과를 보는 탭은 마지막 분석 최신순, 나머지와 검색은 올린 날 최신순으로 열린다', async ({
+  page,
+}) => {
+  const uploadedOrder = ['글 1', '글 2', '글 3', '글 4'];
+  const analyzedOrder = ['글 2', '글 3', '글 1', '글 4'];
+
+  for (const [url, status, order] of [
+    ['/posts', 'FAILED', uploadedOrder],
+    ['/posts?tab=retryable', 'FAILED', uploadedOrder],
+    ['/posts?q=글', 'COMPLETED', uploadedOrder],
+    ['/posts?tab=held', 'UNREACHABLE', analyzedOrder],
+    ['/posts?tab=blocked', 'INSUFFICIENT_CONTENT', analyzedOrder],
+    ['/posts?tab=done', 'COMPLETED', analyzedOrder],
+  ] as const) {
+    await fakeServer(page, { signedIn: true, posts: postsAnalyzedInMixedOrder(status) });
+    await page.goto(url);
+    await expect(rows(page), url).toContainText(order);
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+});
+
+test('표 머리글을 누르면 최신순, 다시 누르면 오래된순으로 바뀌고 주소에 남는다', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await fakeServer(page, { signedIn: true, posts: postsAnalyzedInMixedOrder('COMPLETED') });
+  await page.goto('/posts?tab=done');
+
+  const uploaded = page.getByRole('columnheader', { name: '올린 날' });
+  const analyzed = page.getByRole('columnheader', { name: '마지막 분석' });
+
+  // 고르지 않아도 지금 어떤 순서인지 보인다
+  await expect(analyzed).toHaveAttribute('aria-sort', 'descending');
+  await expect(uploaded).not.toHaveAttribute('aria-sort');
+
+  await sortButton(page, '올린 날').click();
+  await expect(page).toHaveURL('/posts?tab=done&sort=LATEST');
+  await expect(rows(page)).toContainText(['글 1', '글 2', '글 3', '글 4']);
+  await expect(uploaded).toHaveAttribute('aria-sort', 'descending');
+  await expect(analyzed).not.toHaveAttribute('aria-sort');
+  await expectAccessible(page);
+
+  await sortButton(page, '올린 날').click();
+  await expect(page).toHaveURL('/posts?tab=done&sort=OLDEST');
+  await expect(rows(page)).toContainText(['글 4', '글 3', '글 2', '글 1']);
+  await expect(uploaded).toHaveAttribute('aria-sort', 'ascending');
+
+  await page.reload();
+  await expect(rows(page)).toContainText(['글 4', '글 3', '글 2', '글 1']);
+
+  // 이 탭의 기본 순서는 주소에 적지 않는다
+  await sortButton(page, '마지막 분석').click();
+  await expect(page).toHaveURL('/posts?tab=done');
+  await expect(rows(page)).toContainText(['글 2', '글 3', '글 1', '글 4']);
+  await expectAccessible(page);
+
+  // 분석한 적 없는 글은 거꾸로 봐도 맨 뒤다
+  await sortButton(page, '마지막 분석').click();
+  await expect(page).toHaveURL('/posts?tab=done&sort=ANALYSIS_OLDEST');
+  await expect(rows(page)).toContainText(['글 1', '글 3', '글 2', '글 4']);
+
+  await page.goBack();
+  await expect(rows(page)).toContainText(['글 2', '글 3', '글 1', '글 4']);
+});
+
+test('정렬은 쪽과 상태를 옮겨도 이어지고, 다른 탭이나 검색으로 가면 기본으로 돌아간다', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await fakeServer(page, { signedIn: true, posts: makePosts(24, ['FAILED', 'STALLED']) });
+  await page.goto('/posts?tab=retryable&sort=OLDEST');
+  await expect(rows(page).first()).toContainText('글 24');
+
+  await pageButton(page, '다음 쪽').click();
+  await expect(page).toHaveURL('/posts?tab=retryable&sort=OLDEST&page=2');
+  await expect(rows(page).first()).toContainText('글 14');
+
+  await chip(page, /^멈춤 12$/).click();
+  await expect(page).toHaveURL('/posts?tab=retryable&status=STALLED&sort=OLDEST');
+  await expect(rows(page).first()).toContainText('글 24');
+
+  await tab(page, /^전체 24$/).click();
+  await expect(page).toHaveURL('/posts');
+  await expect(rows(page).first()).toContainText('글 1');
+
+  await sortButton(page, '올린 날').click();
+  await expect(page).toHaveURL('/posts?sort=OLDEST');
+  await searchBox(page).fill('글');
+  await searchBox(page).press('Enter');
+  await expect(page.getByText('검색 결과 24건')).toBeVisible();
+  expect(new URL(page.url()).searchParams.has('sort')).toBe(false);
+  await expect(rows(page).first()).toContainText('글 1');
+
+  // 검색한 결과도 순서를 바꿀 수 있다
+  await sortButton(page, '올린 날').click();
+  await expect(rows(page).first()).toContainText('글 24');
+});
+
+test('키보드로 정렬을 바꾸면 첫 쪽으로 가고, 초점은 머리글에 남고, 골라 둔 것과 펼친 것은 비운다', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(12), [UPLOAD_FAILED]) });
+  await page.goto('/posts?page=2');
+  await page.getByRole('checkbox', { name: '글 11' }).click();
+  // 고른 글의 막대가 머리글을 덮는 동안에는 누를 버튼이 없다
+  await expect(sortButton(page, '올린 날')).toHaveCount(0);
+  await expect(page.getByRole('columnheader', { name: '올린 날' })).toBeVisible();
+  await page.getByRole('button', { name: '고르기 취소' }).click();
+  await historyButton(page, '글 12').click();
+  await expect(histories(page)).toHaveCount(1);
+
+  await sortButton(page, '올린 날').focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/posts?sort=OLDEST');
+  await expect(rows(page)).toHaveCount(10);
+  await expect(rows(page).first()).toContainText('글 12');
+  await expect(sortButton(page, '올린 날')).toBeFocused();
+  await expect(histories(page)).toHaveCount(0);
+});
+
+test('맡긴 뒤 정렬을 바꿔도 맡긴 글이 남고, 상태를 다시 확인해도 보던 순서가 그대로다', async ({
+  page,
+}) => {
+  await page.setViewportSize(DESKTOP);
+  await page.clock.install();
+
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(3) });
+
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+
+  await sortButton(page, '올린 날').click();
+  await expect(page).toHaveURL('/posts?tab=retryable&sort=OLDEST');
+  await expect(rows(page)).toContainText(['글 3', '글 2', '글 1']);
+  // 앞서 맡긴 결과를 바뀐 목록에서 다시 읽어 주지 않는다
+  await expect(page.getByRole('status')).toHaveText('');
+
+  server.updatePost('글 1', { status: 'COMPLETED', hasSummary: true });
+  await page.clock.runFor(5_000);
+  await expect(row(page, '글 1')).toContainText('이 화면에서 분석했어요');
+  await expect(rows(page)).toContainText(['글 3', '글 2', '글 1']);
+});
+
+test('마지막 분석 오래된순에서 한 쪽을 모두 맡기고 다음 쪽으로 가도 글을 건너뛰지 않는다', async ({
+  page,
+}) => {
+  await fakeServer(page, {
+    signedIn: true,
+    posts: makePosts(23).map((post) => ({ ...post, requestedAt: post.createdAt })),
+  });
+  await page.goto('/posts?tab=retryable&sort=ANALYSIS_OLDEST');
+  await expect(rows(page).first()).toContainText('글 23');
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 14')).toContainText('처리 중');
+
+  await pageButton(page, '다음 쪽').click();
+  await expect(row(page, '글 13')).toBeVisible();
+  await expect(row(page, '글 4')).toBeVisible();
+});
+
+test('머리글이 없는 좁은 화면에서는 메뉴로 정렬을 바꾼다', async ({ page }) => {
+  await fakeServer(page, { signedIn: true, posts: postsAnalyzedInMixedOrder('FAILED') });
+
+  for (const width of [320, 393, 1023]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/posts');
+    await expect(sortMenu(page)).toHaveText('올린 날 최신순');
+    await expect(sortMenu(page)).toBeInViewport({ ratio: 1 });
+    await page.getByRole('checkbox', { name: '글 1' }).click();
+    await expect(selected(page)).toBeVisible();
+
+    await sortMenu(page).click();
+    await expect(page.getByRole('option')).toHaveText([
+      '올린 날 최신순',
+      '올린 날 오래된순',
+      '마지막 분석 최신순',
+      '마지막 분석 오래된순',
+    ]);
+    await page.getByRole('option', { name: '마지막 분석 최신순' }).click();
+    await expect(page).toHaveURL('/posts?sort=ANALYSIS_LATEST');
+    await expect(rows(page)).toContainText(['글 2', '글 3', '글 1', '글 4']);
+    await expect(sortMenu(page)).toHaveText('마지막 분석 최신순');
+    await expect(selected(page)).toHaveCount(0);
+    await expectAccessible(page);
+  }
+
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(sortMenu(page)).toBeHidden();
+  await expect(sortButton(page, '마지막 분석')).toBeVisible();
+});
+
+/** 맡긴 요청의 응답을 붙잡아 둔다. 돌려준 함수를 부르면 보낸다 */
+async function holdRetry(page: Page) {
+  let respond = () => {};
+  const held = new Promise<void>((resolve) => {
+    respond = resolve;
+  });
+
+  await page.route('**/api/admin/post/ai-analysis', async (route) => {
+    await held;
+    await route.fallback();
+  });
+
+  return () => respond();
+}
+
+test('맡긴 응답이 오기 전에 다음 쪽의 글을 골라 두면, 일부를 건너뛴 응답이 와도 남아 이어서 맡긴다', async ({
+  page,
+}) => {
+  const server = await fakeServer(page, { signedIn: true, posts: makePosts(12) });
+  const respond = await holdRetry(page);
+
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await pageButton(page, '다음 쪽').click();
+  await expect(row(page, '글 11')).toBeVisible();
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await expect(selected(page)).toContainText('2건 골랐어요');
+  // 요청이 겹치지 않게 앞의 요청이 끝날 때까지 기다린다
+  await expect(page.getByRole('button', { name: '맡기는 중' })).toBeDisabled();
+
+  server.updatePost('글 1', { status: 'COMPLETED', hasSummary: true });
+  respond();
+  await expect(notices(page)).toContainText('1건은 이미 분석 중이거나');
+  await expect(page.getByRole('button', { name: '다시 분석하기' })).toBeEnabled();
+  await expect(selected(page)).toContainText('2건 골랐어요');
+
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(row(page, '글 11')).toContainText('처리 중');
+  await expect(row(page, '글 12')).toContainText('처리 중');
+  await expect(selected(page)).toHaveCount(0);
+  expect(server.state.retried.map((ids) => ids.length)).toEqual([10, 2]);
+});
+
+test('맡긴 응답이 오기 전에는 맡긴 글만 잠기고, 같은 쪽에서 새로 고른 글은 응답 뒤에도 남는다', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(4) });
+
+  const respond = await holdRetry(page);
+
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '글 1' }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(page.getByRole('checkbox', { name: '글 1' })).toBeDisabled();
+
+  // 모두 고르고 풀어도 맡긴 글은 그대로다
+  await page.getByRole('checkbox', { name: '이 쪽의 글 모두 고르기' }).click();
+  await expect(selected(page)).toContainText('4건 골랐어요');
+  await page.getByRole('button', { name: '고르기 취소' }).click();
+  await expect(selected(page)).toContainText('1건 골랐어요');
+  await expect(page.getByRole('checkbox', { name: '글 1' })).toBeChecked();
+  await page.getByRole('checkbox', { name: '글 2' }).click();
+  await expectAccessible(page);
+
+  respond();
+  await expect(row(page, '글 1')).toContainText('처리 중');
+  await expect(page.getByRole('checkbox', { name: '글 2' })).toBeChecked();
+  await expect(selected(page)).toContainText('1건 골랐어요');
+  // 고른 글이 남아 있어도 맡긴 결과를 읽어 준다
+  await expect(page.getByRole('status')).toHaveText('1건을 다시 분석하고 있어요. 1건 골랐어요');
+});
+
+test('맡기지 못하면 맡기려던 글과 새로 고른 글이 모두 남고, 다른 쪽에서 고른 글도 남는다', async ({
+  page,
+}) => {
+  await fakeServer(page, { signedIn: true, posts: makePosts(12) });
+
+  let fail = () => {};
+
+  await page.route('**/api/admin/post/ai-analysis', async (route) => {
+    await new Promise<void>((resolve) => {
+      fail = resolve;
+    });
+    await route.fulfill({ status: 500, json: { message: '실패' } });
+  });
+  await page.goto('/posts?tab=retryable');
+  await page.getByRole('checkbox', { name: '글 1', exact: true }).click();
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await page.getByRole('checkbox', { name: '글 2', exact: true }).click();
+  fail();
+  await expect(notices(page)).toContainText('다시 분석하지 못했어요');
+  await expect(selected(page)).toContainText('2건 골랐어요');
+  await expect(page.getByRole('checkbox', { name: '글 1', exact: true })).toBeEnabled();
+
+  await page.getByRole('button', { name: '다시 분석하기' }).click();
+  await expect(page.getByRole('button', { name: '맡기는 중' })).toBeVisible();
+  await pageButton(page, '다음 쪽').click();
+  await page.getByRole('checkbox', { name: '글 11' }).click();
+  fail();
+  await expect(page.getByRole('button', { name: '다시 분석하기' })).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: '글 11' })).toBeChecked();
+  await expect(selected(page)).toContainText('1건 골랐어요');
 });

@@ -59,6 +59,8 @@ export function PostFilter({ selected, counts, onSelect }: PostFilterProps) {
                 onSelect({
                   tab: selected.tab,
                   status: status === selected.status ? undefined : status,
+                  // 같은 탭 안이라 고른 정렬을 이어 쓴다. 탭을 옮기면 그 탭의 기본으로 돌아간다
+                  sort: selected.sort,
                 })
               }
               activeClassName="bg-bg-neutral-solid text-fg-on-neutral-solid"

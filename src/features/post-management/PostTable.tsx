@@ -7,29 +7,61 @@ import { Fragment, useRef, useState } from 'react';
 
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
 import { formatDateTime } from './format-date';
+import type { PostSort } from './post-search';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
+import { SortHeader } from './SortHeader';
 import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
 
 type PostTableProps = {
   posts: Post[];
+  page: number;
+  sort: PostSort;
+  onSortChange: (sort: PostSort) => void;
   /** 다른 목록을 받는 동안 앞의 목록을 흐리게 남겨 둘 때 켠다 */
   disabled: boolean;
 };
 
-export function PostTable({ posts, disabled }: PostTableProps) {
+export function PostTable({ posts, page, sort, onSortChange, disabled }: PostTableProps) {
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   /** 분석 기록을 펼친 글 */
   const [openIds, setOpenIds] = useState<string[]>([]);
-  const retry = useRetryAnalysis({ onSuccess: () => setCheckedIds([]) });
+  /** 건너뛴 글 없이 맡긴 수. 화면 읽기 프로그램에 읽어 준다 */
+  const [retriedCount, setRetriedCount] = useState(0);
+  const [shown, setShown] = useState({ page, sort });
+  const retry = useRetryAnalysis({
+    onSuccess: ({ requestedIds, skippedIds }) => {
+      // 기다리는 동안 새로 고른 글은 남긴다
+      setCheckedIds((ids) =>
+        ids.filter((id) => !requestedIds.includes(id) && !skippedIds.includes(id))
+      );
+      // 건너뛴 글이 있으면 알림이 읽어 준다
+      setRetriedCount(skippedIds.length === 0 ? requestedIds.length : 0);
+    },
+  });
+
+  // 쪽이나 정렬을 바꾸면 고른 글과 펼친 기록을 비운다
+  // (https://react.dev/reference/react/useState#storing-information-from-previous-renders)
+  if (shown.page !== page || shown.sort !== sort) {
+    setShown({ page, sort });
+    setCheckedIds([]);
+    setOpenIds([]);
+    setRetriedCount(0);
+  }
+
   const selectable = posts.filter(isRetryable);
   // 목록에서 사라졌거나 돌릴 수 없게 된 글은 뺀다. 보이지 않는 글을 함께 맡기지 않는다
   const selectedIds = checkedIds.filter((id) => selectable.some((post) => post.id === id));
-  const isLocked = disabled || retry.isPending;
+  /** 맡겼고 아직 바뀐 상태를 받지 못한 글. 이 글만 잠그고, 나머지는 미리 고르게 둔다 */
+  const sentIds = retry.isPending ? retry.variables : [];
+  const isSent = (id: string) => sentIds.includes(id);
+  const freePosts = selectable.filter(({ id }) => !isSent(id));
+  const freeSelectedIds = selectedIds.filter((id) => !isSent(id));
   const select = (ids: string[]) => {
-    setCheckedIds(ids);
+    // 맡긴 글은 풀지 않는다. 맡기지 못하면 그대로 다시 맡긴다
+    setCheckedIds([...selectedIds.filter(isSent), ...ids]);
     // 새로 고르기 시작하면 앞서 맡긴 결과는 다시 읽어 주지 않는다
-    retry.reset();
+    setRetriedCount(0);
   };
   const tableRef = useRef<HTMLTableElement>(null);
   // 막대의 버튼은 누르면 막대와 함께 사라진다. 키보드 초점을 잃지 않게 표로 옮긴다
@@ -47,11 +79,9 @@ export function PostTable({ posts, disabled }: PostTableProps) {
       )}
     >
       <p role="status" className="sr-only">
-        {selectedIds.length > 0
-          ? `${selectedIds.length}건 골랐어요`
-          : // 줄이 바뀐 것을 볼 수 없는 사람에게 읽어 준다. 건너뛴 글이 있으면 알림이 읽어 준다
-            retry.data?.skippedIds.length === 0 &&
-            `${retry.data.requestedIds.length}건을 다시 분석하고 있어요.`}
+        {/* 줄이 바뀐 것을 볼 수 없는 사람에게 읽어 준다 */}
+        {retriedCount > 0 && `${retriedCount}건을 다시 분석하고 있어요. `}
+        {selectedIds.length > 0 && `${selectedIds.length}건 골랐어요`}
       </p>
       {selectedIds.length > 0 && (
         // 폰에서는 화면 아래에 붙고, 넓은 화면에서는 머리줄을 덮는다. 높이를 차지하지 않아 고를 때 표가 밀리지 않는다
@@ -64,7 +94,7 @@ export function PostTable({ posts, disabled }: PostTableProps) {
           <Button
             variant="ghost"
             size="sm"
-            disabled={isLocked}
+            disabled={disabled || freeSelectedIds.length === 0}
             onClick={() => {
               select([]);
               focusTable();
@@ -74,9 +104,11 @@ export function PostTable({ posts, disabled }: PostTableProps) {
           </Button>
           <Button
             size="sm"
-            disabled={isLocked}
+            // 요청이 겹치지 않게 앞의 요청이 끝날 때까지 기다린다
+            disabled={disabled || retry.isPending}
             onClick={() => {
               retry.mutate(selectedIds);
+              setRetriedCount(0);
               focusTable();
             }}
           >
@@ -95,11 +127,11 @@ export function PostTable({ posts, disabled }: PostTableProps) {
             <th scope="col" className="w-12 rounded-tl-lg pl-4">
               {selectable.length > 0 ? (
                 <Checkbox
-                  aria-label={selectedIds.length > 0 ? '모두 풀기' : '이 쪽의 글 모두 고르기'}
+                  aria-label={freeSelectedIds.length > 0 ? '모두 풀기' : '이 쪽의 글 모두 고르기'}
                   className="block"
                   checked={headerState(selectedIds.length, selectable.length)}
-                  disabled={isLocked}
-                  onCheckedChange={() => select(toggleAll(posts, selectedIds))}
+                  disabled={disabled || freePosts.length === 0}
+                  onCheckedChange={() => select(toggleAll(freePosts, freeSelectedIds))}
                 />
               ) : (
                 <span className="sr-only">고르기</span>
@@ -115,15 +147,24 @@ export function PostTable({ posts, disabled }: PostTableProps) {
             <th scope="col" className="w-56 text-center max-xl:hidden">
               이유
             </th>
-            <th scope="col" className="w-28 text-center max-lg:hidden xl:w-36">
-              올린 날
-            </th>
-            <th
-              scope="col"
-              className="w-36 rounded-tr-lg text-center max-lg:hidden xl:rounded-none"
-            >
-              마지막 분석
-            </th>
+            <SortHeader
+              label="올린 날"
+              latest="LATEST"
+              oldest="OLDEST"
+              sort={sort}
+              onSortChange={onSortChange}
+              isCovered={selectedIds.length > 0}
+              className="w-28 max-lg:hidden xl:w-36"
+            />
+            <SortHeader
+              label="마지막 분석"
+              latest="ANALYSIS_LATEST"
+              oldest="ANALYSIS_OLDEST"
+              sort={sort}
+              onSortChange={onSortChange}
+              isCovered={selectedIds.length > 0}
+              className="w-36 rounded-tr-lg max-lg:hidden xl:rounded-none"
+            />
             <th scope="col" className="w-24 rounded-tr-lg text-center max-xl:hidden">
               기록
             </th>
@@ -140,8 +181,8 @@ export function PostTable({ posts, disabled }: PostTableProps) {
                   post={post}
                   isSelected={isSelected}
                   isHistoryOpen={isHistoryOpen}
-                  disabled={isLocked}
-                  onToggle={() => select(toggleOne(selectedIds, post.id))}
+                  disabled={disabled || isSent(post.id)}
+                  onToggle={() => select(toggleOne(freeSelectedIds, post.id))}
                   onHistoryToggle={() => setOpenIds(toggleOne(openIds, post.id))}
                 />
                 {isHistoryOpen && (

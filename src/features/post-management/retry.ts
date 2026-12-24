@@ -7,15 +7,17 @@ import type { components } from '@/api/openapi.gen';
 
 import { POSTS_KEY } from './posts';
 
+type RetryResult = components['schemas']['PostAIRetryResponse'];
+
 /** 고른 글을 다시 분석하도록 맡긴다. 분석은 서버에서 이어진다. */
-export function useRetryAnalysis({ onSuccess }: { onSuccess: () => void }) {
+export function useRetryAnalysis({ onSuccess }: { onSuccess: (result: RetryResult) => void }) {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (postIds: string[]) =>
       dataOf(api.POST('/admin/post/ai-analysis', { body: { postIds } })),
     onSuccess: async (result) => {
-      onSuccess();
+      onSuccess(result);
       notifyResult(result);
 
       try {
@@ -35,7 +37,7 @@ export function useRetryAnalysis({ onSuccess }: { onSuccess: () => void }) {
 }
 
 /** 모두 맡겼으면 줄이 "처리 중"으로 바뀌는 것으로 충분하다. 화면만 봐서는 모르는 건너뛴 글만 알린다. */
-function notifyResult({ requestedIds, skippedIds }: components['schemas']['PostAIRetryResponse']) {
+function notifyResult({ requestedIds, skippedIds }: RetryResult) {
   if (skippedIds.length === 0) {
     return;
   }

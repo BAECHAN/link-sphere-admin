@@ -12,7 +12,7 @@ import { api, dataOf } from '@/api/client';
 import { SessionEndedError } from '@/api/errors';
 import type { components, paths } from '@/api/openapi.gen';
 
-import { type PostSearch, TABS } from './post-search';
+import { type PostSearch, sortOf, TABS } from './post-search';
 
 export type PostPage = components['schemas']['PostAdminPageResponse'];
 
@@ -25,7 +25,7 @@ export const POSTS_KEY = ['posts'];
 
 /**
  * 글 한 쪽을 읽고, 이 목록을 연 시각을 기억해 다른 쪽을 읽을 때 돌려보낸다. 그래야 그사이 다시 맡긴 글이 목록에 남아 다음 쪽에서
- * 글을 건너뛰지 않는다. 탭이나 검색어를 바꾸거나 새로고침하면 새 목록이다.
+ * 글을 건너뛰지 않는다. 정렬만 바꿔도 같은 목록이라 맡긴 글이 남는다. 탭이나 검색어를 바꾸거나 새로고침하면 새 목록이다.
  */
 export function usePosts(search: PostSearch) {
   const list = JSON.stringify([search.tab, search.status, search.q]);
@@ -62,7 +62,12 @@ const postsQuery = (search: PostSearch, openedAt?: string) =>
         signal
       );
 
-      return { ...shown, content, counts };
+      // 서버는 ids로 찾으면 늘 올린 날 최신순으로 준다. 보던 순서에 놓고, 그사이 지워진 글은 뺀다
+      return {
+        ...shown,
+        content: shown.content.flatMap(({ id }) => content.find((post) => post.id === id) ?? []),
+        counts,
+      };
     },
     refetchInterval: ({ state }) =>
       state.data?.content.some(({ status }) => status === 'PROCESSING') ? CHECK_INTERVAL_MS : false,
@@ -100,12 +105,16 @@ export function useRefreshPosts() {
 }
 
 function fetchPage(
-  { tab, status, q, page }: PostSearch,
+  search: PostSearch,
   { openedAt, signal }: { openedAt?: string; signal?: AbortSignal } = {}
 ) {
+  const { tab, status, q, page } = search;
   const statuses = status ? [status] : tab && TABS[tab].statuses;
 
-  return fetchPosts({ status: statuses, query: q, page, size: PAGE_SIZE, openedAt }, signal);
+  return fetchPosts(
+    { status: statuses, query: q, sort: sortOf(search), page, size: PAGE_SIZE, openedAt },
+    signal
+  );
 }
 
 type PostsParams = NonNullable<paths['/admin/post']['get']['parameters']['query']>;
