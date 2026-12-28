@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
+import { addPasskeyDevice, PASSKEY_ID } from './passkey';
 import { fakeServer, makePosts } from './server';
 
 const PHONE = { width: 393, height: 727 };
@@ -133,7 +134,8 @@ test('메뉴를 연 채 화면이 넓어지면 닫히고 뒤 화면을 쓸 수 �
 });
 
 test('메뉴에서 로그아웃하고 다시 로그인한 뒤 뒤로 가도 메뉴가 열리지 않는다', async ({ page }) => {
-  await fakeServer(page, { signedIn: true });
+  await addPasskeyDevice(page);
+  await fakeServer(page, { signedIn: true, passkeyId: PASSKEY_ID });
   await goToRetryablePosts(page);
   await openButton(page).click();
   await expect(menu(page)).toBeVisible();

@@ -2,16 +2,42 @@ import { KO_UI_TEXTS } from '@baechan/ui/texts/ko-ui-texts';
 import { UiTextsProvider } from '@baechan/ui/texts/UiTextsProvider';
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { LoginScreen } from './LoginScreen';
+
+const STEP = {
+  step: 'VERIFY',
+  token: 'step-token',
+  requestOptions: { challenge: 'step-token', allowCredentials: [] },
+};
+
+const success = (data: object) => new Response(JSON.stringify({ data }));
+
+/** 로그인 단계마다 서버가 주는 성공 응답 */
+const succeed = ({ url }: Request) =>
+  success(url.endsWith('/login') ? STEP : { accessToken: 't1' });
+
+const getCredential = vi.fn();
+
+// jsdom에는 패스키가 없다. 진짜 브라우저의 동작은 e2e가 본다
+beforeEach(() => {
+  vi.stubGlobal('PublicKeyCredential', {
+    parseRequestOptionsFromJSON: (options: object) => options,
+    parseCreationOptionsFromJSON: (options: object) => options,
+  });
+  vi.stubGlobal('navigator', Object.assign(navigator, { credentials: { get: getCredential } }));
+  getCredential.mockReset().mockResolvedValue({ id: 'passkey-1' });
+});
 
 afterEach(() => {
   vi.useRealTimers();
 });
 
-function renderLogin(reply: () => Response) {
-  const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async () => reply());
+function renderLogin(reply: (request: Request) => Response) {
+  const fetchMock = vi.fn<(request: Request) => Promise<Response>>(async (request) =>
+    reply(request)
+  );
   const onSuccess = vi.fn();
   const user = userEvent.setup();
 
@@ -25,7 +51,7 @@ function renderLogin(reply: () => Response) {
   return { fetchMock, onSuccess, user };
 }
 
-async function submitWith(reply: () => Response) {
+async function submitWith(reply: (request: Request) => Response) {
   const { fetchMock, onSuccess, user } = renderLogin(reply);
 
   await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
@@ -39,9 +65,7 @@ const rejected = (status: number, body: object, headers?: HeadersInit) => () =>
   new Response(JSON.stringify(body), { status, headers });
 
 it('적은 이메일과 비밀번호를 보내고 성공을 알린다', async () => {
-  const { fetchMock, onSuccess } = await submitWith(
-    () => new Response(JSON.stringify({ data: { accessToken: 't1' } }))
-  );
+  const { fetchMock, onSuccess } = await submitWith(succeed);
 
   await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
 
@@ -52,6 +76,40 @@ it('적은 이메일과 비밀번호를 보내고 성공을 알린다', async ()
     email: 'admin@example.com',
     password: 'wrong-password',
   });
+});
+
+it('비밀번호가 맞으면 바로 패스키를 확인하고, 서버가 준 토큰과 함께 보낸다', async () => {
+  const { fetchMock, onSuccess } = await submitWith(succeed);
+
+  await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
+  expect(getCredential).toHaveBeenCalledExactlyOnceWith({ publicKey: STEP.requestOptions });
+
+  const [request] = fetchMock.mock.calls[1] ?? [];
+
+  expect(request?.url).toMatch(/\/api\/auth\/admin\/login\/passkey$/);
+  expect(await request?.json()).toEqual({
+    token: 'step-token',
+    credential: JSON.stringify({ id: 'passkey-1' }),
+  });
+});
+
+it('패스키를 쓸 수 없는 브라우저면 비밀번호를 보내지 않고 알린다', async () => {
+  vi.stubGlobal('PublicKeyCredential', undefined);
+
+  const { fetchMock } = await submitWith(succeed);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    '이 브라우저에서는 패스키를 쓸 수 없어요.'
+  );
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('허용하지 않은 인터넷 주소면 지금 주소를 알린다', async () => {
+  await submitWith(
+    rejected(403, { code: 'ADMIN_NETWORK_NOT_ALLOWED', clientNetwork: '203.0.113.7/32' })
+  );
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('지금 주소는 203.0.113.7/32예요.');
 });
 
 it('비밀번호가 틀리면 남은 횟수를 알리고, 이메일은 남기고 비밀번호만 비운다', async () => {
@@ -99,9 +157,7 @@ const NON_ASCII_NOTICE =
 const CAPS_LOCK_NOTICE = 'Caps Lock이 켜져 있어요.';
 
 it('비밀번호에 한글이 섞이면 바로 알리고, 고칠 때까지 보내지 않는다', async () => {
-  const { fetchMock, onSuccess, user } = renderLogin(
-    () => new Response(JSON.stringify({ data: { accessToken: 't1' } }))
-  );
+  const { fetchMock, onSuccess, user } = renderLogin(succeed);
   const password = screen.getByLabelText('비밀번호');
 
   await user.type(screen.getByLabelText('이메일'), 'admin@example.com');
@@ -121,13 +177,11 @@ it('비밀번호에 한글이 섞이면 바로 알리고, 고칠 때까지 보�
 
   await user.click(screen.getByRole('button', { name: '로그인' }));
   await vi.waitFor(() => expect(onSuccess).toHaveBeenCalledOnce());
-  expect(fetchMock).toHaveBeenCalledOnce();
+  expect(fetchMock.mock.calls.filter(([{ url }]) => url.endsWith('/login'))).toHaveLength(1);
 });
 
 it('Caps Lock이 켜져 있으면 알리기만 하고 로그인은 막지 않는다', async () => {
-  const { onSuccess, user } = renderLogin(
-    () => new Response(JSON.stringify({ data: { accessToken: 't1' } }))
-  );
+  const { onSuccess, user } = renderLogin(succeed);
   const password = screen.getByLabelText('비밀번호');
 
   await user.type(screen.getByLabelText('이메일'), 'admin@example.com');

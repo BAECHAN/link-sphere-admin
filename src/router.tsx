@@ -8,7 +8,8 @@ import { ErrorScreen, NotFoundScreen } from '@/layout/StatusScreen';
 
 import { routeTree } from './routeTree.gen';
 
-const SESSION_END_MESSAGES: Record<SessionEndReason, string> = {
+// blocked는 로그인 화면이 지금 주소와 함께 알린다
+const SESSION_END_MESSAGES: Record<Exclude<SessionEndReason, 'blocked'>, string> = {
   expired: '로그인이 만료됐어요. 다시 로그인해 주세요.',
   changed: '다른 탭에서 다른 계정으로 로그인해 이 탭은 로그아웃했어요.',
   idle: '30분 동안 쓰지 않아 로그아웃했어요.',
@@ -47,7 +48,11 @@ export function createAppRouter({ history }: AppRouterOptions = {}) {
   // 라우트를 다시 확인하면 로그인하지 않은 상태라 로그인 화면으로 간다. 보던 주소는 _admin 라우트가 기억한다
   setSessionEndListener((reason) => {
     queryClient.clear();
-    toast.info(SESSION_END_MESSAGES[reason]);
+
+    if (reason !== 'blocked') {
+      toast.info(SESSION_END_MESSAGES[reason]);
+    }
+
     void router.invalidate();
   });
 

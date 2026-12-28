@@ -7,8 +7,8 @@ type Session = {
   renewAt: number;
 };
 
-/** expired: 로그인이 만료됨, changed: 다른 탭에서 다른 계정으로 로그인함, idle: 오래 쓰지 않음 */
-export type SessionEndReason = 'expired' | 'changed' | 'idle';
+/** expired: 로그인이 만료됨, changed: 다른 탭에서 다른 계정으로 로그인함, idle: 오래 쓰지 않음, blocked: 허용한 인터넷 주소가 아님 */
+export type SessionEndReason = 'expired' | 'changed' | 'idle' | 'blocked';
 
 const RENEW_INTERVAL_MS = 5 * 60_000;
 const RENEW_RETRY_MS = 30_000;
@@ -19,6 +19,8 @@ export const API_BASE_URL = new URL('/api', window.location.origin).href;
 let session: Session | null | undefined;
 let restoring: Promise<void> | null = null;
 let refreshing: Promise<void> | null = null;
+/** 허용한 인터넷 주소가 아니라 로그인이 끊겼으면 서버가 거절한 답 */
+let blockedError: ApiError | null = null;
 let notifySessionEnd: (reason: SessionEndReason) => void = () => {};
 
 export function setSessionEndListener(listener: typeof notifySessionEnd) {
@@ -27,6 +29,12 @@ export function setSessionEndListener(listener: typeof notifySessionEnd) {
 
 export function startSession(accessToken: string) {
   session = { accessToken, renewAt: Date.now() + RENEW_INTERVAL_MS };
+  blockedError = null;
+}
+
+/** 로그인 화면이 로그인이 끊긴 이유와 지금 주소를 보여 줄 때 쓴다. */
+export function getBlockedError() {
+  return blockedError;
 }
 
 export function clearSession() {
@@ -47,14 +55,16 @@ export async function hasSession() {
 
 async function restore() {
   const response = await requestRefresh();
+  const blocked = await readBlockedError(response);
 
   // 기다리는 사이 로그인했으면 그쪽이 맞다
   if (session !== undefined) {
     return;
   }
 
-  if (response.status === 401) {
+  if (response.status === 401 || blocked) {
     session = null;
+    blockedError = blocked;
 
     return;
   }
@@ -141,6 +151,7 @@ async function refresh(current: Session) {
   current.renewAt = startedAt + RENEW_RETRY_MS;
 
   const response = await requestRefresh(current.accessToken);
+  const blocked = await readBlockedError(response);
 
   if (session !== current) {
     throw new SessionEndedError();
@@ -153,6 +164,12 @@ async function refresh(current: Session) {
 
   if (response.status === 409) {
     throw endSession('changed');
+  }
+
+  // 쿠키는 남아 있어 허용한 주소로 돌아와 새로고침하면 다시 이어진다
+  if (blocked) {
+    blockedError = blocked;
+    throw endSession('blocked');
   }
 
   current.accessToken = await readAccessToken(response);
@@ -177,6 +194,17 @@ function requestRefresh(accessToken?: string) {
     new Request(`${API_BASE_URL}/auth/admin/refresh`, { method: 'POST', keepalive: true }),
     accessToken
   );
+}
+
+async function readBlockedError(response: Response) {
+  // 방화벽도 403을 준다. 그때는 로그인을 끊지 않는다
+  if (response.status !== 403) {
+    return null;
+  }
+
+  const error = await ApiError.from(response.clone());
+
+  return error.code === 'ADMIN_NETWORK_NOT_ALLOWED' ? error : null;
 }
 
 async function readAccessToken(response: Response) {

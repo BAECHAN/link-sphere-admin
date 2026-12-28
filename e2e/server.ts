@@ -155,6 +155,8 @@ type FakeServerOptions = {
   isAdmin?: boolean;
   /** 이미 로그인한 브라우저(쿠키가 있는 상태)로 시작한다 */
   signedIn?: boolean;
+  /** 등록해 둔 패스키의 번호. 없으면 로그인할 때 등록부터 한다 */
+  passkeyId?: string;
   /** 최신 글부터 적는다 */
   posts?: Post[];
   sources?: FeedSource[];
@@ -166,12 +168,19 @@ export async function fakeServer(
   {
     isAdmin = true,
     signedIn = false,
+    passkeyId,
     posts = makePosts(3),
     sources = makeSources([{}]),
   }: FakeServerOptions = {}
 ) {
   const state = {
     cookie: signedIn,
+    passkeyId,
+    recoveryCode: 'recovery-code-1',
+    /** 지금 받아 주는 로그인 단계의 토큰. 패스키가 서명할 값이기도 하다 */
+    stepToken: '',
+    /** 허용한 인터넷 주소가 아니면 서버가 주는 주소 */
+    blockedNetwork: '',
     issued: 0,
     /** 지금 받아 주는 토큰 */
     validToken: '',
@@ -184,6 +193,43 @@ export async function fakeServer(
     feed: { bots: BOTS, sources } as Feed,
     /** 봇 관리에서 보낸 요청. "PUT /admin/feed/source/…" */
     feedRequests: [] as string[],
+  };
+
+  /** 서버처럼 패스키가 있으면 확인, 없으면 등록 단계를 준다 */
+  const issueStep = () => {
+    const token = Buffer.from(`step-${Date.now()}-${Math.random()}`).toString('base64url');
+
+    state.stepToken = token;
+
+    return state.passkeyId
+      ? {
+          step: 'VERIFY',
+          token,
+          requestOptions: {
+            challenge: token,
+            timeout: 300_000,
+            rpId: 'localhost',
+            allowCredentials: [{ type: 'public-key', id: state.passkeyId }],
+            userVerification: 'required',
+          },
+        }
+      : {
+          step: 'REGISTER',
+          token,
+          creationOptions: {
+            rp: { id: 'localhost', name: 'LinkSphere 관리자' },
+            user: { id: 'YWRtaW4', name: ADMIN.email, displayName: ADMIN.email },
+            challenge: token,
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }],
+            timeout: 300_000,
+            authenticatorSelection: {
+              residentKey: 'required',
+              requireResidentKey: true,
+              userVerification: 'required',
+            },
+            attestation: 'none',
+          },
+        };
   };
 
   const issueToken = () => {
@@ -215,14 +261,56 @@ export async function fakeServer(
       return route.fulfill({ status: 403, contentType: 'text/html', body: '<html></html>' });
     }
 
+    if (state.blockedNetwork && /^\/auth\/admin\/(login|refresh)/.test(path)) {
+      return fail(403, 'ADMIN_NETWORK_NOT_ALLOWED', { clientNetwork: state.blockedNetwork });
+    }
+
     if (path === '/auth/admin/login') {
       if (request.postDataJSON().password !== 'correct' || !isAdmin) {
         return fail(401, 'INVALID_CREDENTIALS', { failedAttempts: 1, maxAttempts: 5 });
       }
 
+      return ok(issueStep());
+    }
+
+    if (path.startsWith('/auth/admin/login/')) {
+      const { token, credential, recoveryCode } = request.postDataJSON() as Record<string, string>;
+
+      if (token !== state.stepToken) {
+        return fail(401, 'INVALID_ACTION_TOKEN');
+      }
+
+      if (path === '/auth/admin/login/recovery') {
+        if (recoveryCode !== state.recoveryCode) {
+          return fail(401, 'INVALID_RECOVERY_CODE');
+        }
+
+        state.passkeyId = undefined;
+
+        return ok(issueStep());
+      }
+
+      // 서명은 진짜 서버의 테스트가 본다. 여기서는 브라우저가 이 요청에 맞춰 만든 응답인지만 본다
+      const { id, response } = JSON.parse(credential ?? '');
+      const { challenge } = JSON.parse(
+        Buffer.from(response.clientDataJSON, 'base64url').toString()
+      );
+      const isRegistration = path.endsWith('/registration');
+
+      if (challenge !== token || (!isRegistration && id !== state.passkeyId)) {
+        return fail(401, 'INVALID_PASSKEY');
+      }
+
+      state.stepToken = '';
       state.cookie = true;
 
-      return ok(issueToken());
+      if (!isRegistration) {
+        return ok(issueToken());
+      }
+
+      state.passkeyId = id;
+
+      return ok({ ...issueToken(), recoveryCode: state.recoveryCode });
     }
 
     if (path === '/auth/admin/refresh') {
