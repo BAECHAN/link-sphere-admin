@@ -3,6 +3,8 @@ type ErrorDetails = {
   message?: string;
   failedAttempts?: number;
   maxAttempts?: number;
+  /** 허용 목록에 없는 주소. 서버가 목록에 넣을 모양 그대로 준다(203.0.113.7/32) */
+  clientNetwork?: string;
 };
 
 /** 서버가 거절한 요청. 오류 본문은 서버 스펙에 없어 쓰는 값만 여기 적는다. */

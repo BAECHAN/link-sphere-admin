@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
+import { addPasskeyDevice, PASSKEY_ID } from './passkey';
 import { fakeServer } from './server';
 
 async function signIn(page: Page, password = 'correct') {
@@ -20,7 +21,8 @@ async function openMenuOnPhone(page: Page, isMobile: boolean) {
 }
 
 test('로그인하면 처음 가려던 주소로 돌아간다', async ({ page, isMobile }) => {
-  await fakeServer(page);
+  await addPasskeyDevice(page);
+  await fakeServer(page, { passkeyId: PASSKEY_ID });
   await page.goto('/posts?tab=retryable');
 
   await expect(page).toHaveURL('/login?redirect=%2Fposts%3Ftab%3Dretryable');
@@ -92,7 +94,8 @@ test('비밀번호 칸 안내가 떠도 접근성 위반이 없고, 로그인 �
 });
 
 test('로그인한 뒤 계정을 확인하는 동안 로그인 버튼을 다시 누를 수 없다', async ({ page }) => {
-  await fakeServer(page);
+  await addPasskeyDevice(page);
+  await fakeServer(page, { passkeyId: PASSKEY_ID });
 
   let answer = () => {};
   const answered = new Promise<void>((resolve) => {
@@ -117,8 +120,122 @@ test('로그인한 뒤 계정을 확인하는 동안 로그인 버튼을 다시 
   await expect(page.getByRole('heading', { name: '글 관리' })).toBeVisible();
 });
 
+test('패스키가 없으면 등록하고, 복구 코드를 한 번 보여 준 뒤 들어간다', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await addPasskeyDevice(page);
+
+  const server = await fakeServer(page);
+
+  await page.goto('/login?redirect=%2Fposts%3Ftab%3Dretryable');
+  await signIn(page);
+
+  await expect(page.getByRole('heading', { name: '패스키 등록' })).toBeFocused();
+  await expectAccessible(page);
+  await page.getByRole('button', { name: '패스키 만들기' }).click();
+
+  await expect(page.getByRole('heading', { name: '복구 코드를 저장해 주세요' })).toBeFocused();
+  await expect(page.getByText(server.state.recoveryCode)).toBeVisible();
+  await page.getByRole('button', { name: '복사' }).click();
+  await expect(page.getByRole('status')).toHaveText('복사했어요.');
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(server.state.recoveryCode);
+  await expectAccessible(page);
+
+  await page.getByRole('button', { name: '저장했어요' }).click();
+  await expect(page).toHaveURL('/posts?tab=retryable');
+});
+
+test('패스키 확인에 실패하면 다시 확인할 수 있고, 그 전에는 들어가지 못한다', async ({ page }) => {
+  const device = await addPasskeyDevice(page);
+  const server = await fakeServer(page, { passkeyId: PASSKEY_ID });
+
+  await device.setVerified(false);
+  await page.goto('/login');
+  await signIn(page);
+
+  await expect(page.getByRole('heading', { name: '패스키 확인' })).toBeVisible();
+  await expect(page.getByRole('alert')).toContainText('패스키 확인을 끝내지 못했어요');
+  expect(server.state.cookie).toBe(false);
+  await expectAccessible(page);
+
+  await device.setVerified(true);
+  await page.getByRole('button', { name: '다시 확인' }).click();
+  await expect(page).toHaveURL('/posts');
+});
+
+test('복구 코드로 들어오면 새 패스키를 등록한다', async ({ page }) => {
+  const device = await addPasskeyDevice(page);
+  const server = await fakeServer(page, { passkeyId: PASSKEY_ID });
+
+  await device.setVerified(false);
+  await page.goto('/login');
+  await signIn(page);
+  await page.getByRole('button', { name: '복구 코드로 들어가기' }).click();
+
+  const input = page.getByLabel('복구 코드', { exact: true });
+
+  await input.fill('wrong');
+  await page.getByRole('button', { name: '확인', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('복구 코드가 맞지 않아요.');
+  await expectAccessible(page);
+
+  await input.fill(server.state.recoveryCode);
+  await page.getByRole('button', { name: '확인', exact: true }).click();
+  await device.setVerified(true);
+  await page.getByRole('button', { name: '패스키 만들기' }).click();
+  await page.getByRole('button', { name: '저장했어요' }).click();
+
+  await expect(page).toHaveURL('/posts');
+  expect(server.state.passkeyId).not.toBe(PASSKEY_ID);
+});
+
+test('확인할 시간이 지났으면 비밀번호부터 다시 하고, 적은 이메일은 남긴다', async ({ page }) => {
+  await addPasskeyDevice(page);
+
+  const server = await fakeServer(page);
+
+  await page.goto('/login');
+  await signIn(page);
+  await expect(page.getByRole('heading', { name: '패스키 등록' })).toBeVisible();
+
+  server.state.stepToken = 'expired';
+  await page.getByRole('button', { name: '패스키 만들기' }).click();
+
+  await expect(page.getByRole('alert')).toContainText('확인할 시간이 지났어요');
+  await expect(page.getByLabel('이메일')).toHaveValue('admin@example.com');
+});
+
+test('쓰는 도중 허용하지 않은 주소로 바뀌면 지금 주소를 알리고, 돌아와 새로고침하면 이어진다', async ({
+  page,
+}) => {
+  await page.clock.install();
+
+  const server = await fakeServer(page, { signedIn: true });
+
+  await page.goto('/posts');
+  await expect(page.getByRole('heading', { name: '글 관리' })).toBeVisible();
+
+  server.state.blockedNetwork = '203.0.113.7/32';
+  await page.clock.fastForward('05:00');
+  await page.getByRole('heading', { name: '글 관리' }).click();
+
+  await expect(page).toHaveURL('/login?redirect=%2Fposts');
+  await expect(page.getByRole('alert')).toContainText('지금 주소는 203.0.113.7/32예요.');
+  await expectAccessible(page);
+
+  await page.reload();
+  await expect(page.getByRole('alert')).toContainText('203.0.113.7/32');
+
+  server.state.blockedNetwork = '';
+  await page.reload();
+  await expect(page).toHaveURL('/posts');
+});
+
 test('다른 사이트로 보내는 주소는 무시하고 첫 화면으로 간다', async ({ page }) => {
-  await fakeServer(page);
+  await addPasskeyDevice(page);
+  await fakeServer(page, { passkeyId: PASSKEY_ID });
   await page.goto('/login?redirect=//other.example');
   await signIn(page);
 
@@ -235,8 +352,9 @@ test('30분 동안 쓰지 않으면 로그아웃하고, 다시 로그인하면 �
   page,
 }) => {
   await page.clock.install();
+  await addPasskeyDevice(page);
 
-  const server = await fakeServer(page, { signedIn: true });
+  const server = await fakeServer(page, { signedIn: true, passkeyId: PASSKEY_ID });
 
   await page.goto('/posts?tab=retryable');
   await expect(page.getByRole('heading', { name: '글 관리' })).toBeVisible();

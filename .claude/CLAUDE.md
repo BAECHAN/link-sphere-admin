@@ -13,6 +13,10 @@ Link-Sphere의 관리자 사이트다. 서버와 DB는 `link-sphere_BE_NEW`, AWS
   `@PreAuthorize`가 있는지 먼저 본다.
 - **Never** 관리자가 아닌 계정의 로그인 실패를 따로 알리지 않는다 → 다르게 알리면 그 비밀번호가 맞다는 것이 드러난다. 서버도 같은
   응답을 준다.
+- **Never** 비밀번호만 맞은 상태를 로그인으로 다루지 않는다 → 로그인은 패스키를 확인하거나 등록한 응답에서만 시작한다
+  (`src/features/auth/login.ts`의 `finishLogin`). 패스키를 부르는 코드는 `src/features/auth/passkey.ts`에만 둔다.
+- **Never** 허용 주소를 더하는 SQL이나 실제 주소를 화면과 파일에 적지 않는다(공개 레포다) → 막힌 화면은 지금 주소만 보여 주고, 더하는
+  방법은 서버 레포의 `docs/DEPLOY.md` 17장에 있다.
 - **Never** 회원용 로그인 API(`/auth/login`, `/auth/refresh`, `/auth/logout`)를 부르지 않는다 → `/auth/admin/*`을 쓴다. 회원용
   로그인으로는 관리자 API가 403이다.
 - **Never** 계정 ID, 배포 ID, 버킷 이름, 토큰을 파일에 적지 않는다(공개 레포다) → GitHub Secrets에 둔다.
@@ -54,7 +58,8 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 - `src/api`: 서버 스펙 사본, 생성 타입, 요청 코드.
 
 관리자 화면은 `src/routes/_admin/` 아래에 둔다. `_admin.tsx`의 `beforeLoad`가 로그인했는지 보고,
-`useIdleLogout`이 30분 동안 쓰지 않으면 로그아웃한다. 로그인의 규칙과 이유는 `docs/plans/2026-12-23-admin-login.md`에 있다.
+`useIdleLogout`이 30분 동안 쓰지 않으면 로그아웃한다. 로그인의 규칙과 이유는 `docs/plans/2026-12-23-admin-login.md`에,
+패스키와 접속 주소 제한은 `docs/plans/2026-12-28-admin-passkey-login.md`에 있다.
 
 알고 남겨 둔 것: 쿠키는 탭끼리 하나다. 다른 탭에서 다른 계정으로 로그인한 뒤 옛 탭에서 로그아웃을 누르면 새 계정이 로그아웃된다.
 

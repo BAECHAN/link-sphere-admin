@@ -309,3 +309,47 @@ it('토큰을 기다리는 동안 컴퓨터가 잠들었으면 깨어난 뒤 바
 
   expect(server.requests).toHaveLength(2);
 });
+
+const blocked = {
+  ...failure(403, 'ADMIN_NETWORK_NOT_ALLOWED'),
+  body: { code: 'ADMIN_NETWORK_NOT_ALLOWED', clientNetwork: '203.0.113.7/32' },
+};
+
+it('쓰는 도중 허용하지 않은 주소로 바뀌면 로그인을 끝내고 지금 주소를 남긴다', async () => {
+  serve((path) => (path === '/api/auth/admin/refresh' ? blocked : failure(401, 'TOKEN_EXPIRED')));
+
+  const { api, startSession, hasSession, getBlockedError, onEnd } = await load();
+
+  startSession('t1');
+
+  await expect(api.GET('/auth/account')).rejects.toMatchObject({ name: 'SessionEndedError' });
+  expect(onEnd).toHaveBeenCalledExactlyOnceWith('blocked');
+  expect(await hasSession()).toBe(false);
+  expect(getBlockedError()?.details.clientNetwork).toBe('203.0.113.7/32');
+
+  startSession('t2');
+  expect(getBlockedError()).toBeNull();
+});
+
+it('새로고침했을 때 허용하지 않은 주소면 로그인하지 않은 것으로 보고 지금 주소를 남긴다', async () => {
+  serve(() => blocked);
+
+  const { hasSession, getBlockedError } = await load();
+
+  expect(await hasSession()).toBe(false);
+  expect(getBlockedError()?.details.clientNetwork).toBe('203.0.113.7/32');
+});
+
+it('방화벽이 막은 403으로는 로그인을 끝내지 않는다', async () => {
+  serve((path) =>
+    path === '/api/auth/admin/refresh' ? { status: 403 } : failure(401, 'TOKEN_EXPIRED')
+  );
+
+  const { api, startSession, hasSession, onEnd } = await load();
+
+  startSession('t1');
+
+  await expect(api.GET('/auth/account')).rejects.toMatchObject({ name: 'ApiError', status: 403 });
+  expect(onEnd).not.toHaveBeenCalled();
+  expect(await hasSession()).toBe(true);
+});
