@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Plus, RotateCw } from 'lucide-react';
 import { useRef, useState } from 'react';
 
+import { FormDialog } from '@/shared/FormDialog';
 import { SearchForm } from '@/shared/SearchForm';
 import { SortMenu } from '@/shared/SortMenu';
 import { TabBar } from '@/shared/TabBar';
@@ -22,7 +23,6 @@ import {
   useDeleteSource,
   useRefreshFeed,
 } from './feed';
-import { FormDialog } from './FormDialog';
 import {
   type FeedSource,
   matchesQuery,

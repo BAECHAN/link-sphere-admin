@@ -2,19 +2,22 @@ import { Badge } from '@baechan/ui/atoms/badge';
 import { Button } from '@baechan/ui/atoms/button';
 import { Checkbox } from '@baechan/ui/atoms/checkbox';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
-import { Lock } from 'lucide-react';
+import { EyeOff, Lock } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 
 import { formatDateTime } from '@/shared/format-date';
 import { HostLink } from '@/shared/HostLink';
+import { HIDE_REASON_LABELS } from '@/shared/moderation/content';
+import type { ContentDialog } from '@/shared/moderation/ContentDialogs';
 import { SortHeader } from '@/shared/SortHeader';
 
 import { AnalysisHistory, HistoryButton } from './AnalysisHistory';
 import type { PageSize } from './page-size';
 import type { PostSort } from './post-search';
+import { PostMenu } from './PostMenu';
 import { useRetryAnalysis } from './retry';
 import { toggleAll, toggleOne } from './selection';
-import { describeReason, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
+import { describeReason, isMasked, isRetryable, NO_RECORD, type Post, STATUS_INFO } from './status';
 
 type PostTableProps = {
   posts: Post[];
@@ -24,9 +27,19 @@ type PostTableProps = {
   onSortChange: (sort: PostSort) => void;
   /** 다른 목록을 받는 동안 앞의 목록을 흐리게 남겨 둘 때 켠다 */
   disabled: boolean;
+  /** 글을 숨기거나 되돌리거나 지우는 창을 연다 */
+  onDialogOpen: (dialog: ContentDialog) => void;
 };
 
-export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled }: PostTableProps) {
+export function PostTable({
+  posts,
+  page,
+  pageSize,
+  sort,
+  onSortChange,
+  disabled,
+  onDialogOpen,
+}: PostTableProps) {
   const [checkedIds, setCheckedIds] = useState<string[]>([]);
   /** 분석 기록을 펼친 글 */
   const [openIds, setOpenIds] = useState<string[]>([]);
@@ -64,7 +77,7 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
   const select = (ids: string[]) => {
     // 맡긴 글은 풀지 않는다. 맡기지 못하면 그대로 다시 맡긴다
     setCheckedIds([...selectedIds.filter(isSent), ...ids]);
-    // 새로 고르기 시작하면 앞서 맡긴 결과는 다시 읽어 주지 않는다
+    // 새로 고르기 시작하면 앞서 한 일의 결과는 다시 읽어 주지 않는다
     setRetriedCount(0);
   };
   const tableRef = useRef<HTMLTableElement>(null);
@@ -142,7 +155,7 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
               )}
             </th>
             {/* 창이 넓으면(xl) 상태에서 이유를, 마지막 분석에서 기록을 떼어 칸을 나눈다 */}
-            <th scope="col" className="max-lg:rounded-tr-lg lg:text-center">
+            <th scope="col" className="lg:text-center">
               글
             </th>
             <th scope="col" className="w-60 text-center max-lg:hidden xl:w-24">
@@ -167,10 +180,13 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
               sort={sort}
               onSortChange={onSortChange}
               isCovered={selectedIds.length > 0}
-              className="w-36 rounded-tr-lg max-lg:hidden xl:rounded-none"
+              className="w-36 max-lg:hidden"
             />
-            <th scope="col" className="w-24 rounded-tr-lg text-center max-xl:hidden">
+            <th scope="col" className="w-24 text-center max-xl:hidden">
               기록
+            </th>
+            <th scope="col" className="w-12 rounded-tr-lg text-center xl:w-16">
+              <span className="sr-only">메뉴</span>
             </th>
           </tr>
         </thead>
@@ -188,18 +204,19 @@ export function PostTable({ posts, page, pageSize, sort, onSortChange, disabled 
                   disabled={disabled || isSent(post.id)}
                   onToggle={() => select(toggleOne(freeSelectedIds, post.id))}
                   onHistoryToggle={() => setOpenIds(toggleOne(openIds, post.id))}
+                  onDialogOpen={onDialogOpen}
                 />
                 {isHistoryOpen && (
                   <tr className="[&>td]:border-stroke-neutral-weak [&>td]:pb-4 not-last:[&>td]:border-b">
                     <td />
                     {/* 글 칸부터 끝까지 쓴다. 폭마다 칸 수가 달라 셋 중 하나만 보인다 */}
-                    <td className="pr-3 lg:hidden">
+                    <td colSpan={2} className="pr-3 lg:hidden">
                       <AnalysisHistory logs={post.analysisLogs} />
                     </td>
-                    <td colSpan={4} className="pr-4 max-lg:hidden xl:hidden">
+                    <td colSpan={5} className="pr-4 max-lg:hidden xl:hidden">
                       <AnalysisHistory logs={post.analysisLogs} />
                     </td>
-                    <td colSpan={6} className="pr-4 max-xl:hidden">
+                    <td colSpan={7} className="pr-4 max-xl:hidden">
                       <AnalysisHistory logs={post.analysisLogs} />
                     </td>
                   </tr>
@@ -228,6 +245,7 @@ type PostRowProps = {
   disabled: boolean;
   onToggle: () => void;
   onHistoryToggle: () => void;
+  onDialogOpen: (dialog: ContentDialog) => void;
 };
 
 function PostRow({
@@ -237,6 +255,7 @@ function PostRow({
   disabled,
   onToggle,
   onHistoryToggle,
+  onDialogOpen,
 }: PostRowProps) {
   const checkboxId = `post-${post.id}`;
   const titleClassName = 'line-clamp-2 font-medium lg:line-clamp-1';
@@ -262,8 +281,8 @@ function PostRow({
         'relative align-top lg:align-middle [&>td]:border-stroke-neutral-weak [&>td]:py-3 lg:[&>td]:py-1.5',
         // 펼친 기록은 글과 한 덩어리로 보이게 줄을 긋지 않는다
         !isHistoryOpen && 'not-last:[&>td]:border-b',
-        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다. 마지막 칸은 폭마다 글, 마지막 분석, 기록이다
-        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg max-lg:last:[&>td]:nth-2:rounded-br-lg lg:max-xl:last:[&>td]:nth-last-2:rounded-br-lg',
+        // 고른 바탕이 표의 둥근 모서리 밖으로 나오지 않게 한다
+        'last:[&>td]:first:rounded-bl-lg last:[&>td]:last:rounded-br-lg',
         // 옅은 글자색은 이 바탕에서 대비가 모자라 본문색으로 바꾼다
         isSelected && '[&>td]:bg-bg-informative-weak [&_.text-fg-neutral-muted]:text-fg-neutral'
       )}
@@ -297,13 +316,34 @@ function PostRow({
             <PostTitle post={post} />
           </p>
         )}
-        {!isMasked(post) && (
-          <div className="mt-0.5 flex items-center gap-1 text-xs text-fg-neutral-muted">
-            <span className="max-w-1/2 shrink-0 truncate">{post.nickname ?? '탈퇴한 회원'}</span>
-            {post.url && (
+        {(post.hiddenReason || !isMasked(post)) && (
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1 text-xs text-fg-neutral-muted lg:flex-nowrap">
+            {post.hiddenReason && (
+              // 좁은 화면에서는 닉네임 위에 따로 한 줄을 쓴다
+              <span className="flex shrink-0 items-center gap-1 text-fg-neutral max-lg:basis-full">
+                <EyeOff aria-hidden className="size-3.5 text-fg-warning" />
+                <span>
+                  <span className="font-medium">숨긴 글</span>(
+                  {HIDE_REASON_LABELS[post.hiddenReason]})
+                </span>
+              </span>
+            )}
+            {!isMasked(post) && (
               <>
-                <span aria-hidden>·</span>
-                <HostLink url={post.url} />
+                {post.hiddenReason && (
+                  <span aria-hidden className="max-lg:hidden">
+                    ·
+                  </span>
+                )}
+                <span className="max-w-1/2 shrink-0 truncate">
+                  {post.nickname ?? '탈퇴한 회원'}
+                </span>
+                {post.url && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <HostLink url={post.url} />
+                  </>
+                )}
               </>
             )}
           </div>
@@ -327,6 +367,9 @@ function PostRow({
         <div className="xl:hidden">{historyButton}</div>
       </td>
       <td className="max-xl:hidden">{historyButton}</td>
+      <td className="text-center">
+        <PostMenu post={post} onOpen={onDialogOpen} />
+      </td>
     </tr>
   );
 }
@@ -350,9 +393,6 @@ function PostStatus({ post, reasonClassName }: PostStatusProps) {
     </>
   );
 }
-
-/** 서버는 다른 회원의 비공개 글이면 제목, 링크, 닉네임을 주지 않는다. */
-const isMasked = ({ isPrivate, url }: Post) => isPrivate && !url;
 
 function PostTitle({ post }: { post: Post }) {
   if (isMasked(post)) {

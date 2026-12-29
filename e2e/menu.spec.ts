@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
 import { addPasskeyDevice, PASSKEY_ID } from './passkey';
-import { fakeServer, makePosts } from './server';
+import { fakeServer, makeAppeal, makePosts, makeReport } from './server';
 import { test } from './test';
 
 const PHONE = { width: 393, height: 727 };
@@ -229,4 +229,39 @@ test('계정 이름이 길어도 위쪽 메뉴가 두 줄로 꺾이지 않는다
       return range.getClientRects().length;
     })
   ).toBe(1);
+});
+
+test('처리할 신고와 요청의 수를 메뉴에 보이고, 없으면 숨긴다', async ({ page }) => {
+  const { state } = await fakeServer(page, {
+    signedIn: true,
+    reports: [
+      makeReport(1),
+      makeReport(2, { badge: 'NO_VIOLATION', resolvedAt: '2026-12-01T00:00:00Z' }),
+    ],
+    appeals: [makeAppeal(3)],
+  });
+
+  await page.goto('/posts');
+  await expect(page.getByRole('button', { name: '메뉴 열기, 처리할 일 2' })).toBeVisible();
+  await openButton(page).click();
+  await expect(
+    menu(page).getByRole('link', { name: '신고, 처리할 일 2', exact: true })
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(menu(page)).toHaveCount(0);
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: '신고, 처리할 일 2', exact: true })
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  state.reports = [];
+  state.appeals = [];
+  await page.evaluate(() =>
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }))
+  );
+  await expect(
+    page.getByRole('banner').getByRole('link', { name: '신고', exact: true })
+  ).toHaveText('신고');
 });

@@ -768,8 +768,8 @@ test('창이 넓으면 상태와 이유와 기록을 칸으로 나누고, 올린
   await fakeServer(page, { signedIn: true, posts: withLogs(makePosts(1), [UPLOAD_FAILED]) });
 
   for (const [width, headers] of [
-    [1280, ['글', '상태', '이유', '올린 날', '마지막 분석', '기록']],
-    [1024, ['글', 'AI 요약 상태', '올린 날', '마지막 분석']],
+    [1280, ['글', '상태', '이유', '올린 날', '마지막 분석', '기록', '메뉴']],
+    [1024, ['글', 'AI 요약 상태', '올린 날', '마지막 분석', '메뉴']],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
     await page.goto('/posts');

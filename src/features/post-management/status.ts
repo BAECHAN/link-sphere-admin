@@ -9,6 +9,9 @@ export type PostCounts = components['schemas']['PostAdminStatusCounts'];
 /** 목록에 나오는 상태. 글을 올릴 때 요약된 글은 검색했을 때만 나온다 */
 export type ListedStatus = Exclude<PostStatus, 'SUMMARIZED_ON_UPLOAD'>;
 
+/** 서버는 다른 회원의 비공개 글이면 제목, 링크, 닉네임을 주지 않는다. */
+export const isMasked = ({ isPrivate, url }: Post) => isPrivate && !url;
+
 type StatusInfo = {
   label: string;
   tone?: BadgeProps['tone'];

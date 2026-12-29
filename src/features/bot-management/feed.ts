@@ -2,8 +2,9 @@ import { type QueryClient, queryOptions, useMutation, useQueryClient } from '@ta
 
 import { api, dataOf } from '@/api/client';
 import type { components } from '@/api/openapi.gen';
+import { notifyFailure, notifyStaleList } from '@/shared/failures';
 
-import { describeFailure, notifyFailure, notifyStaleList } from './failures';
+import { describeSourceFailure } from './failures';
 import type { FeedSource } from './source-status';
 
 export type Feed = components['schemas']['FeedAdminResponse'];
@@ -80,7 +81,7 @@ export function useSaveSource({ onSuccess, onError, onListed }: SaveSourceOption
         }
       } catch (error) {
         // 여기서 던지면 저장까지 실패했다고 알린다
-        notifyStaleList(error);
+        notifyStaleList(error, '저장했지만');
       }
     },
     onError: (error) => {
@@ -107,7 +108,7 @@ export function useToggleSource(source: FeedSource, onSuccess: (enabled: boolean
       }));
     },
     onError: (error, enabled) => {
-      notifyFailure(error, describeFailure(error, enabled ? '켜지' : '끄지'));
+      notifyFailure(error, describeSourceFailure(error, enabled ? '켜지' : '끄지'));
       void queryClient.invalidateQueries(feedQuery);
     },
   });
@@ -133,7 +134,7 @@ export function useDeleteSource({ onSuccess, onError }: RemoveSourceOptions) {
     },
     onError: (error) => {
       onError();
-      notifyFailure(error, describeFailure(error, '삭제하지'));
+      notifyFailure(error, describeSourceFailure(error, '삭제하지'));
       void queryClient.invalidateQueries(feedQuery);
     },
   });

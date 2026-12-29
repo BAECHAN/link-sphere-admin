@@ -12,6 +12,7 @@ import { Menu, X } from 'lucide-react';
 import { type MouseEvent, useEffect, useEffectEvent } from 'react';
 
 import type { Account } from '@/features/auth/account';
+import { useTodoCount } from '@/shared/moderation/report-count';
 import { useOverlayEntry } from '@/shared/use-overlay-entry';
 
 import { AccountRow, MenuLinks } from './menu';
@@ -26,6 +27,7 @@ type PhoneMenuProps = {
 /** 폰의 메뉴 버튼과 왼쪽에서 나오는 서랍. */
 export function PhoneMenu({ account }: PhoneMenuProps) {
   const { isOpen, open, close } = useOverlayEntry('menu');
+  const todoCount = useTodoCount();
   const closeOnWideScreen = useEffectEvent(close);
 
   // 위쪽 메뉴가 나오면 서랍은 필요 없다. 숨기기만 하면 뒤 화면을 누를 수 없다
@@ -58,8 +60,19 @@ export function PhoneMenu({ account }: PhoneMenuProps) {
   return (
     <Dialog open={isOpen} onOpenChange={(next) => (next ? open() : close())}>
       <DialogTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label="메뉴 열기">
-          <Menu aria-hidden className="size-6" />
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={todoCount > 0 ? `메뉴 열기, 처리할 일 ${todoCount}` : '메뉴 열기'}
+        >
+          <span className="relative inline-flex">
+            <Menu aria-hidden className="size-6" />
+            {todoCount > 0 && (
+              <span className="absolute -top-1.5 left-3.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-bg-critical-solid px-1 text-xs leading-none font-semibold text-fg-on-critical-solid">
+                {todoCount}
+              </span>
+            )}
+          </span>
         </Button>
       </DialogTrigger>
       <DialogPortal>

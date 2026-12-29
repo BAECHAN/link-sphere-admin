@@ -63,10 +63,16 @@ const postsQuery = (search: PostSearch, pageSize: PageSize, openedAt?: string) =
         signal
       );
 
+      // 보던 글이 모두 지워졌다. 남은 글이 있는지 다시 받는다
+      if (content.length === 0) {
+        return fetchPage(search, pageSize, { openedAt, signal });
+      }
+
       // 서버는 ids로 찾으면 늘 올린 날 최신순으로 준다. 보던 순서에 놓고, 그사이 지워진 글은 뺀다
       return {
         ...shown,
         content: shown.content.flatMap(({ id }) => content.find((post) => post.id === id) ?? []),
+        totalCount: shown.totalCount - (shown.content.length - content.length),
         counts,
       };
     },
