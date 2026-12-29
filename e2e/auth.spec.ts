@@ -1,8 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
 import { addPasskeyDevice, PASSKEY_ID } from './passkey';
 import { fakeServer } from './server';
+import { test } from './test';
 
 async function signIn(page: Page, password = 'correct') {
   await page.getByLabel('이메일').fill('admin@example.com');

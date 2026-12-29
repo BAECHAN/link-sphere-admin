@@ -1,8 +1,9 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
 import { addPasskeyDevice, PASSKEY_ID } from './passkey';
 import { fakeServer, makePosts } from './server';
+import { test } from './test';
 
 const PHONE = { width: 393, height: 727 };
 
