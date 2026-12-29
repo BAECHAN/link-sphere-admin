@@ -24,7 +24,7 @@ pnpm install
 pnpm dev     # http://localhost:31120 — /api는 http://localhost:8080으로 넘깁니다
 ```
 
-로컬 서버를 붙일 때는 서버를 `APP_ADMIN_URL=http://localhost:31120`과 `APP_ADMIN_NETWORK_RESTRICTION=false`로 띄웁니다. 넣지 않으면 로컬에서는 인터넷 주소를 알 수 없어 로그인이 막힙니다.
+로컬 서버를 붙일 때는 서버를 `APP_ADMIN_URL=http://localhost:31120`과 `APP_ADMIN_NETWORK_RESTRICTION=false`로 띄웁니다. 서버는 `APP_ADMIN_URL`에 적힌 화면에서 온 요청만 받고, 로컬에서는 인터넷 주소를 알 수 없어서 둘 중 하나라도 빠지면 로그인이 막힙니다.
 
 | 명령                                 | 하는 일                                         |
 | ------------------------------------ | ----------------------------------------------- |
@@ -105,6 +105,8 @@ pnpm dev     # http://localhost:31120 — /api는 http://localhost:8080으로 �
 ## 배포
 
 `main`에 병합하면 `.github/workflows/deploy.yml`이 검사, 빌드, S3 업로드, CloudFront 캐시 비우기를 차례로 하고, 새 버전이 실제로 나오는지 `https://admin.linksphere.click/version.json`으로 확인합니다. 문서만 바꾼 병합은 배포하지 않습니다.
+
+빌드한 `index.html`에는 우리 주소의 스크립트, 이미지, 요청만 허용하는 정책(CSP)이 들어갑니다(`vite.config.ts`). 끼어든 스크립트가 실행되거나 다른 주소로 요청을 보내지 못하게 합니다. 개발 서버에는 넣지 않습니다.
 
 ## 관련 레포
 

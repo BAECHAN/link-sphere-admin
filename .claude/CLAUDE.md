@@ -25,6 +25,9 @@ Link-Sphere의 관리자 사이트다. 서버와 DB는 `link-sphere_BE_NEW`, AWS
   `pnpm codegen:fetch && pnpm codegen`을 돌려 두 파일을 함께 커밋한다.
 - **Never** `fetch`나 토큰을 화면 코드에서 직접 다루지 않는다 → 요청은 `src/api/client.ts`의 `api`로만 보낸다. 토큰 헤더, 본문 해시,
   한 번만 도는 토큰 갱신이 `src/api/session.ts`에 모여 있다. 갱신을 겹쳐 부르면 서버가 세션을 끊는다.
+- **Never** 외부 주소의 스크립트·이미지·글꼴·요청이나 인라인 스크립트를 정책을 확인하지 않고 쓰지 않는다 → 빌드한 화면에는 우리 주소만
+  허용하는 정책(CSP)이 들어간다(`vite.config.ts`의 `CSP`). 개발 서버에는 없어서 `pnpm dev`에서는 되고 운영에서만 막힌다. 꼭 필요하면 그
+  주소만 정책에 더한다. e2e는 `test`를 `e2e/test.ts`에서 가져온다. 정책에 막힌 것이 있으면 실패한다.
 - **Never** e2e나 스크린샷을 운영 서버에 붙여 돌리지 않는다 → `e2e/server.ts`처럼 `/api`를 흉내 낸다.
 - **Never** `useMemo`·`useCallback`·`memo`를 습관으로 넣지 않는다 → React Compiler가 켜져 있다. 필요하면 잰 값을 근거로 남긴다.
 
@@ -72,6 +75,6 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 ## 명령
 
 - 워크트리에 들어가면 `pnpm install`. `.env`는 필요 없다.
-- `pnpm dev`: 31120번 포트. `/api`는 `http://localhost:8080`으로 넘긴다. `API_PROXY_TARGET`으로 바꿀 수 있지만, 운영
-  주소로 바꾸면 로그인과 다시 분석하기가 **운영에 그대로 반영된다**.
+- `pnpm dev`: 31120번 포트. `/api`는 `http://localhost:8080`으로 넘긴다. `API_PROXY_TARGET`으로 바꿀 수 있지만 운영
+  주소로는 쓸 수 없다. 운영 서버는 `https://admin.linksphere.click`의 화면에서 온 요청만 받아 로그인부터 403이다.
 - 커밋 메시지는 `.gitmessage` 형식을 따른다. PR은 squash로 병합한다.

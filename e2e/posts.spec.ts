@@ -1,7 +1,8 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 
 import { expectAccessible } from './accessibility';
 import { fakeServer, makePosts, type Post } from './server';
+import { test } from './test';
 
 const tab = (page: Page, name: RegExp) =>
   page.getByRole('group', { name: '묶음' }).getByRole('button', { name });
