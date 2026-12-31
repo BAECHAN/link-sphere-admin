@@ -30,6 +30,8 @@ Link-Sphere의 관리자 사이트다. 서버와 DB는 `link-sphere_BE_NEW`, AWS
   주소만 정책에 더한다. e2e는 `test`를 `e2e/test.ts`에서 가져온다. 정책에 막힌 것이 있으면 실패한다.
 - **Never** e2e나 스크린샷을 운영 서버에 붙여 돌리지 않는다 → `e2e/server.ts`처럼 `/api`를 흉내 낸다.
 - **Never** `useMemo`·`useCallback`·`memo`를 습관으로 넣지 않는다 → React Compiler가 켜져 있다. 필요하면 잰 값을 근거로 남긴다.
+- **Never** React Compiler가 처리하지 못하는 함수를 그대로 두지 않는다 → 운영 빌드는 그 함수를 알리지 않고 건너뛴다. `pnpm check`에 든
+  `pnpm check:compiler`가 막는다. 걸리면 문법을 바꾸고, 꼭 필요하면 함수 첫 줄에 `'use no memo'`를 적고 이유를 주석으로 남긴다.
 
 ## 알림(토스트)
 

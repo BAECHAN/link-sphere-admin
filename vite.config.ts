@@ -10,6 +10,10 @@ import { defineConfig } from 'vitest/config';
 // 화면과 API를 같은 주소로 부르게 개발 서버가 /api를 넘겨 준다. 운영에서는 CloudFront가 같은 일을 한다.
 const apiTarget = process.env.API_PROXY_TARGET ?? 'http://localhost:8080';
 
+// React Compiler가 처리하지 못하는 함수를 만나면 운영 빌드는 그 함수만 건너뛰고, pnpm check:compiler는 실패한다
+// (https://react.dev/reference/react-compiler/panicThreshold)
+const panicThreshold = process.env.REACT_COMPILER_STRICT ? 'all_errors' : 'none';
+
 // 브라우저에게 이 화면이 쓸 수 있는 것을 알려 주는 정책(CSP). 끼어든 스크립트가 실행되거나 다른 주소로 요청을 보내지 못하게 한다.
 // 외부 주소를 새로 쓰면 여기에 더한다. style-src의 'unsafe-inline'은 알림 부품이 인라인 스타일을 써서 필요하다.
 // frame-ancestors는 meta 태그에서 듣지 않아 CloudFront가 응답 헤더로 붙인다(link-sphere-infra functions/admin-site/headers.js).
@@ -56,7 +60,7 @@ export default defineConfig({
     react(),
     // React Compiler. 끄려면 이 줄과 위의 babel·reactCompilerPreset import를 지운다(https://react.dev/learn/react-compiler/installation)
     // @babel/core는 7에 둔다. 8에서는 구조 분해에 기본값을 쓴 함수를 오류 없이 건너뛴다(https://github.com/react/react/issues/37406)
-    babel({ presets: [reactCompilerPreset()] }),
+    babel({ presets: [reactCompilerPreset({ panicThreshold })] }),
     tailwindcss(),
     cspMeta(),
   ],
