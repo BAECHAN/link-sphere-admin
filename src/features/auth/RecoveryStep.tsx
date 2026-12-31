@@ -19,6 +19,9 @@ export function RecoveryCodeForm({
   onSubmit,
   onCancel,
 }: RecoveryCodeFormProps) {
+  // 폼 액션이 끝나면 React가 입력칸을 처음 값으로 되돌린다. 상태로 들고 있으면 실패해도 적은 코드가 남는다
+  const [recoveryCode, setRecoveryCode] = useState('');
+
   return (
     <LoginPanel
       title="복구 코드 입력"
@@ -33,6 +36,8 @@ export function RecoveryCodeForm({
             autoComplete="off"
             autoCapitalize="none"
             spellCheck={false}
+            value={recoveryCode}
+            onChange={(event) => setRecoveryCode(event.target.value)}
             required
           />
         </div>
