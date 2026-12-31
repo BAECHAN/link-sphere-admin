@@ -71,17 +71,19 @@ export function useSaveSource({ onSuccess, onError, onListed }: SaveSourceOption
 
       try {
         await queryClient.invalidateQueries(feedQuery, { throwOnError: true });
-
-        const saved = queryClient
-          .getQueryData(feedQuery.queryKey)
-          ?.sources.find((source) => source.id === id);
-
-        if (saved) {
-          onListed(saved);
-        }
       } catch (error) {
         // 여기서 던지면 저장까지 실패했다고 알린다
         notifyStaleList(error, '저장했지만');
+
+        return;
+      }
+
+      const saved = queryClient
+        .getQueryData(feedQuery.queryKey)
+        ?.sources.find((source) => source.id === id);
+
+      if (saved) {
+        onListed(saved);
       }
     },
     onError: (error) => {

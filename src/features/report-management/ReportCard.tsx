@@ -53,56 +53,6 @@ export function ReportCard({ card, now, onOpen, onStart, onDone }: ReportCardPro
   const reportIds = reports.map(({ id }) => id);
   const hasNotifiedReporters = card.badge === 'HIDDEN';
 
-  return (
-    <CardShell
-      type={target.type}
-      badge={
-        badge && (
-          <Badge variant="secondary" tone={badge.tone}>
-            {badge.label}
-          </Badge>
-        )
-      }
-      author={isGone || isMasked(target) ? undefined : (target.authorNickname ?? '탈퇴한 회원')}
-      writtenAt={isGone ? undefined : target.createdAt}
-      time={
-        resolvedAt ? (
-          <>
-            <time dateTime={resolvedAt}>{formatDateTime(resolvedAt)}</time> 처리
-          </>
-        ) : (
-          reports[0] && describeWait(reports[0].createdAt, now)
-        )
-      }
-      menu={
-        resolvedAt &&
-        hide && (
-          <KebabMenu aria-label="메뉴" className="-my-2 -mr-2 size-9">
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() =>
-                onOpen({ type: 'delete', target: contentTarget, hasNotifiedReporters })
-              }
-            >
-              완전히 지우기
-            </DropdownMenuItem>
-          </KebabMenu>
-        )
-      }
-      actions={renderActions()}
-      authorNote={resolvedAt || !target.exists ? undefined : describeAuthor(target)}
-    >
-      <ContentText target={target} {...describeReported(card, now)} />
-      <Reporters reports={reports} />
-      {resolvedAt && hide && (
-        <p className="mt-3 text-sm wrap-anywhere">
-          숨긴 이유: {HIDE_REASON_LABELS[hide.reason]}
-          {hide.note && <span className="text-fg-neutral-muted"> · 내 메모: {hide.note}</span>}
-        </p>
-      )}
-    </CardShell>
-  );
-
   function renderActions(): ReactNode {
     if (!target.exists) {
       return (
@@ -165,6 +115,56 @@ export function ReportCard({ card, now, onOpen, onStart, onDone }: ReportCardPro
       </Button>
     );
   }
+
+  return (
+    <CardShell
+      type={target.type}
+      badge={
+        badge && (
+          <Badge variant="secondary" tone={badge.tone}>
+            {badge.label}
+          </Badge>
+        )
+      }
+      author={isGone || isMasked(target) ? undefined : (target.authorNickname ?? '탈퇴한 회원')}
+      writtenAt={isGone ? undefined : target.createdAt}
+      time={
+        resolvedAt ? (
+          <>
+            <time dateTime={resolvedAt}>{formatDateTime(resolvedAt)}</time> 처리
+          </>
+        ) : (
+          reports[0] && describeWait(reports[0].createdAt, now)
+        )
+      }
+      menu={
+        resolvedAt &&
+        hide && (
+          <KebabMenu aria-label="메뉴" className="-my-2 -mr-2 size-9">
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() =>
+                onOpen({ type: 'delete', target: contentTarget, hasNotifiedReporters })
+              }
+            >
+              완전히 지우기
+            </DropdownMenuItem>
+          </KebabMenu>
+        )
+      }
+      actions={renderActions()}
+      authorNote={resolvedAt || !target.exists ? undefined : describeAuthor(target)}
+    >
+      <ContentText target={target} {...describeReported(card, now)} />
+      <Reporters reports={reports} />
+      {resolvedAt && hide && (
+        <p className="mt-3 text-sm wrap-anywhere">
+          숨긴 이유: {HIDE_REASON_LABELS[hide.reason]}
+          {hide.note && <span className="text-fg-neutral-muted"> · 내 메모: {hide.note}</span>}
+        </p>
+      )}
+    </CardShell>
+  );
 }
 
 function Reporters({ reports }: { reports: ReportCardData['reports'] }) {
