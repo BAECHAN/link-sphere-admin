@@ -74,6 +74,10 @@ CI(`.github/workflows/ci.yml`)와 같은 순서다. 1. `pnpm check` 2. `pnpm tes
 관리자 사이트 스택이 만들고, 이름은 GitHub Secrets(`AWS_ROLE_ARN`, `S3_BUCKET_NAME`, `CLOUDFRONT_DISTRIBUTION_ID`)에 있다. 화면
 파일은 버지니아(`us-east-1`), 서버는 도쿄에 있다.
 
+봇(Dependabot)이 한 달에 한 번 액션과 npm 패키지의 새 버전을 PR로 묶어 올린다(`.github/dependabot.yml`). 병합하면 대개 배포가 돌므로
+CI를 확인하고 사용자에게 물은 뒤 병합한다. 메이저는 올리지 않는다. 취약점 알림은 저장소의 Security 화면에서 본다. 메일로는 받지 않기로
+했다(2026-12-31 사용자 결정).
+
 ## 명령
 
 - 워크트리에 들어가면 `pnpm install`. `.env`는 필요 없다.
