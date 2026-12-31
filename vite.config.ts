@@ -55,6 +55,7 @@ export default defineConfig({
     tanstackRouter({ target: 'react', autoCodeSplitting: true }),
     react(),
     // React Compiler. 끄려면 이 줄과 위의 babel·reactCompilerPreset import를 지운다(https://react.dev/learn/react-compiler/installation)
+    // @babel/core는 7에 둔다. 8에서는 구조 분해에 기본값을 쓴 함수를 오류 없이 건너뛴다(https://github.com/react/react/issues/37406)
     babel({ presets: [reactCompilerPreset()] }),
     tailwindcss(),
     cspMeta(),
