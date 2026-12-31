@@ -4,9 +4,10 @@ import { FormField } from '@baechan/ui/elements/form/FormField';
 import { useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
 
-import { describeFailure, notifyFailure } from './failures';
+import { describeFailure, notifyFailure } from '@/shared/failures';
+import { DialogForm } from '@/shared/FormDialog';
+
 import { type FeedBot, useSaveTopic } from './feed';
-import { DialogForm } from './FormDialog';
 
 const MAX_TOPIC_LENGTH = 300;
 

@@ -4,6 +4,90 @@
  */
 
 export interface paths {
+    "/admin/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 다시 봐 달라는 요청 목록 조회
+         * @description 답을 기다리는 요청을 오래된 것부터 page(1부터)·size(최대 50)로 읽는다. 대상이 지워졌으면 target 의 exists 가 false 이고 createdAt 이 null 이다. 다른 회원의 비공개 글과 거기 단 댓글은 target 의 authorNickname·content·post 가 null 이다. 부를 때마다 접속 기록에 남는다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_PATH_VARIABLE(잘못된 형식)
+         */
+        get: operations["getPendingAppeals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/appeal/{hideId}/rejection": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 그대로 숨겨 두기로 답하기
+         * @description answer 는 쓴 회원에게 보이고, 대상이 남아 있으면 꼭 적는다. 대상이 지워졌으면 알리지 않고 닫기만 한다. 다시 보이게 하려면 숨기기를 되돌린다. 실패: 403 ACCESS_DENIED · 409 APPEAL_NOT_PENDING(이미 답했거나 되돌렸거나 없는 요청) · 400 INVALID_INPUT(answer 가 없거나 500자를 넘음)
+         */
+        post: operations["reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/comment/{commentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 댓글 완전히 지우기
+         * @description 글 완전히 지우기와 같다. 답글이 있으면 자리는 남고, 댓글에 든 사진 파일은 다른 곳이 써도 지운다. 실패: 403 ACCESS_DENIED · 404 COMMENT_NOT_FOUND(지워져 자리만 남은 댓글 포함)
+         */
+        delete: operations["deleteComment_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/comment/{commentId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 댓글 숨기기
+         * @description 쓴 사람에게만 내용이 보이고, 다른 사람에게는 자리만 남는다. 나머지는 글 숨기기와 같다. 실패: 403 ACCESS_DENIED · 404 COMMENT_NOT_FOUND(지워져 자리만 남은 댓글 포함) · 400 INVALID_INPUT(note 가 500자를 넘음) · 400 INVALID_REQUEST_BODY(reason 이 없거나 모르는 값)
+         */
+        put: operations["hideComment"];
+        post?: never;
+        /**
+         * 숨긴 댓글 되돌리기
+         * @description 다시 모두에게 보이게 한다. 숨기지 않은 댓글이어도 200 이다(멱등). 알림과 이의는 글과 같다. 실패: 403 ACCESS_DENIED · 404 COMMENT_NOT_FOUND(지워져 자리만 남은 댓글 포함)
+         */
+        delete: operations["restoreComment"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/feed": {
         parameters: {
             query?: never;
@@ -137,7 +221,7 @@ export interface paths {
         };
         /**
          * 글 목록 조회
-         * @description page(1부터)·size(최대 50)로 읽는다. sort 는 LATEST(기본, 올린 날 최신순) · OLDEST(올린 날 오래된순) · ANALYSIS_LATEST(마지막 분석 최신순) · ANALYSIS_OLDEST(마지막 분석 오래된순)이고, 분석한 시각이 없는 글은 분석순에서 늘 맨 뒤다. status 를 여러 개 주면 그 상태들만 준다. status 와 query 가 모두 없으면 올릴 때 요약된 글(SUMMARIZED_ON_UPLOAD)을 뺀다. query 는 글 주소, 제목, 원문 링크, 닉네임으로 찾는다. ids(최대 50개)를 주면 다른 조건과 상관없이 그 글들만 준다. 다른 쪽을 읽을 때 응답의 openedAt 을 그대로 보내면, 그 뒤에 다시 맡긴 글은 상태가 바뀌어도 목록에 남아 쪽이 밀리지 않는다. 분석순에서는 그 글들이 맨 앞에 온다. query 와 함께 주면 분석순의 순서에만 쓴다. counts 는 조건과 상관없는 상태별 전체 수다. analysisLogs 는 그 글을 분석할 때마다의 기록이고 최신부터다. 다른 회원의 비공개 글은 글 주소로만 찾아지고 title·url·nickname 이 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(ids 가 50개를 넘음) · 400 INVALID_PATH_VARIABLE(모르는 status·sort 나 잘못된 형식)
+         * @description page(1부터)·size(최대 50)로 읽는다. sort 는 LATEST(기본, 올린 날 최신순) · OLDEST(올린 날 오래된순) · ANALYSIS_LATEST(마지막 분석 최신순) · ANALYSIS_OLDEST(마지막 분석 오래된순)이고, 분석한 시각이 없는 글은 분석순에서 늘 맨 뒤다. status 를 여러 개 주면 그 상태들만 준다. status 와 query 가 모두 없으면 올릴 때 요약된 글(SUMMARIZED_ON_UPLOAD)을 뺀다. query 는 글 주소, 제목, 원문 링크, 닉네임으로 찾는다. ids(최대 50개)를 주면 다른 조건과 상관없이 그 글들만 준다. 다른 쪽을 읽을 때 응답의 openedAt 을 그대로 보내면, 그 뒤에 다시 맡긴 글은 상태가 바뀌어도 목록에 남아 쪽이 밀리지 않는다. 분석순에서는 그 글들이 맨 앞에 온다. query 와 함께 주면 분석순의 순서에만 쓴다. counts 는 조건과 상관없는 상태별 전체 수다. analysisLogs 는 그 글을 분석할 때마다의 기록이고 최신부터다. 다른 회원의 비공개 글은 글 주소로만 찾아지고 title·url·nickname 이 null 이다. hiddenReason 은 운영자가 숨긴 이유이고 숨기지 않은 글은 null 이다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(ids 가 50개를 넘음) · 400 INVALID_PATH_VARIABLE(모르는 status·sort 나 잘못된 형식)
          */
         get: operations["getPosts"];
         put?: never;
@@ -162,6 +246,134 @@ export interface paths {
          * @description 고른 글(1~50개)의 링크를 다시 읽어 분석하도록 맡긴다. 분석은 응답 뒤에 이어진다. GET /admin/post 의 status 가 FAILED·SUMMARY_MISSING·NOT_ANALYZED·UNREACHABLE·STALLED 인 글만 맡기고(requestedIds), 나머지와 없는 글은 건너뛴다(skippedIds). 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_INPUT(postIds 가 비었거나 50개를 넘음)
          */
         post: operations["retryAIAnalysis"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/post/{postId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 글 완전히 지우기
+         * @description 불법촬영물일 때만 쓴다. 되돌릴 수 없다. 숨기지 않은 글도 지운다. 딸린 댓글, 좋아요, 북마크도 사라지고, 신고할 때 저장한 글자도 비운다. 글쓴이와 신고한 회원에게 알리고 답을 기다리던 이의는 답 없이 닫는다. 실패: 403 ACCESS_DENIED · 404 POST_NOT_FOUND
+         */
+        delete: operations["deletePost_1"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/post/{postId}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 글 숨기기
+         * @description 글쓴이에게만 보이게 하고 처리하지 않은 신고를 모두 닫는다. reason 은 글쓴이에게도 보이고 note 는 관리자만 본다. 이미 숨긴 글이면 이유와 메모를 바꾸지 않고 200 이다(멱등). 글쓴이와 신고한 회원에게 결과를 알림함으로 알린다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 404 POST_NOT_FOUND · 400 INVALID_INPUT(note 가 500자를 넘음) · 400 INVALID_REQUEST_BODY(reason 이 없거나 모르는 값)
+         */
+        put: operations["hidePost"];
+        post?: never;
+        /**
+         * 숨긴 글 되돌리기
+         * @description 다시 모두에게 보이게 한다. 비공개 글은 되돌려도 글쓴이에게만 보인다. 숨기지 않은 글이어도 200 이다(멱등). 글쓴이와, 숨겼다고 알린 신고한 회원에게 알리고 답을 기다리던 이의는 닫힌다. 실패: 403 ACCESS_DENIED · 404 POST_NOT_FOUND
+         */
+        delete: operations["restorePost"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 신고 목록 조회
+         * @description 같은 글이나 댓글의 신고를 카드 하나로 묶어 page(1부터)·size(최대 50)로 읽는다. status 는 OPEN(기본, 처리할 신고. 급한 이유부터, 같으면 오래 기다린 것부터) · RESOLVED(처리한 신고. 최근에 처리한 것부터)다. 처리한 뒤 다시 신고되면 카드가 따로 생긴다. reportedContent 는 가장 최근 신고가 저장해 둔 글자이고, 신고한 지 90일이 지났거나 완전히 지운 대상이면 null 이다. 유튜브 영상 글은 유튜브의 제목과 설명을 저장하지 않는다. 다른 회원의 비공개 글과 거기 단 댓글은 target 의 authorNickname·content·post 가 null 이다. 부를 때마다 접속 기록에 남는다. 실패: 403 ACCESS_DENIED(관리자 사이트의 관리자 로그인이 아님) · 400 INVALID_PATH_VARIABLE(모르는 status 나 잘못된 형식)
+         */
+        get: operations["getReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/report/count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 신고 수 조회
+         * @description 처리할 신고와 처리한 신고의 카드 수, 답을 기다리는 다시 봐 달라는 요청의 수. 접속 기록에 남기지 않는다. 실패: 403 ACCESS_DENIED
+         */
+        get: operations["getCounts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/report/dismissal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 신고를 문제없음으로 닫기
+         * @description 화면에서 본 신고의 id(최대 100개)를 보낸다. 결과는 서버가 지금 상태로 정한다 - 지워졌으면 이미 지워짐, 숨겨져 있으면 숨김, 아니면 문제없음이다. 신고한 회원에게 결과를 알림함으로 알린다. 이미 닫힌 신고는 넘기고 200 이다(멱등). 실패: 403 ACCESS_DENIED · 400 INVALID_INPUT(reportIds 가 비었거나 100개를 넘음) · 400 INVALID_REQUEST_BODY(reportIds 가 없거나 id 형식이 아님)
+         */
+        post: operations["dismiss"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 숨겨진 내 글과 댓글의 이의 상태 조회
+         * @description 운영자가 숨긴 내 글과 댓글을 최근에 숨긴 것부터 100개까지 준다. 지워진 것은 뺀다. appealedAt 이 null 이면 아직 보내지 않았고, answer 가 있으면 그대로 두기로 답한 것이다.
+         */
+        get: operations["getAppeals"];
+        put?: never;
+        /**
+         * 다시 봐 달라고 하기
+         * @description 숨겨져 있는 동안 한 번 보낼 수 있다. 이미 보냈으면 바꾸지 않고 200 이다(멱등). 결과는 알림함으로 알린다. 실패: 404 POST_NOT_FOUND·COMMENT_NOT_FOUND(없거나 지운 댓글) · 409 CONTENT_NOT_HIDDEN(숨겨져 있지 않거나 내가 쓰지 않음) · 400 INVALID_INPUT(message 가 비었거나 500자를 넘음) · 400 INVALID_REQUEST_BODY(빠진 값이나 모르는 값)
+         */
+        post: operations["appeal"];
         delete?: never;
         options?: never;
         head?: never;
@@ -323,7 +535,7 @@ export interface paths {
         put?: never;
         /**
          * 관리자 로그인 2단계: 복구 코드
-         * @description VERIFY 단계의 token과 복구 코드를 보내면 예전 패스키와 그 코드를 지우고 REGISTER 단계를 준다. 사용했다는 메일을 보낸다. 실패: 403 ADMIN_NETWORK_NOT_ALLOWED · 401 INVALID_ACTION_TOKEN(비밀번호부터 다시) · 401 INVALID_RECOVERY_CODE · 429 RATE_LIMIT_EXCEEDED(1시간에 10번)
+         * @description VERIFY 단계의 token과 복구 코드를 보내면 예전 패스키와 그 코드를 지우고 REGISTER 단계를 준다. 열려 있던 관리자 로그인도 모두 끊고, 사용했다는 메일을 보낸다. 실패: 403 ADMIN_NETWORK_NOT_ALLOWED · 401 INVALID_ACTION_TOKEN(비밀번호부터 다시) · 401 INVALID_RECOVERY_CODE · 429 RATE_LIMIT_EXCEEDED(1시간에 10번)
          */
         post: operations["recover"];
         delete?: never;
@@ -603,7 +815,7 @@ export interface paths {
         put?: never;
         /**
          * 여러 게시글을 폴더에 일괄 추가
-         * @description data.processedCount 는 요청에 담긴 postId 개수 그대로다 — 이미 저장돼 있던 postId 도 포함해서 센다(중복 여부를 걸러내지 않는다). 실패: 409 BOOKMARK_LIMIT_EXCEEDED(새로 생길 북마크를 더하면 회원당 10,000개 한도를 넘음 - 묶음 전체가 반영되지 않는다)
+         * @description data.processedCount 는 요청에 담긴 postId 개수 그대로다 — 이미 저장돼 있던 postId 도 포함해서 센다(중복 여부를 걸러내지 않는다). 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(볼 수 없는 글이 하나라도 있음 - 묶음 전체가 반영되지 않는다) · 409 BOOKMARK_LIMIT_EXCEEDED(새로 생길 북마크를 더하면 회원당 10,000개 한도를 넘음 - 묶음 전체가 반영되지 않는다)
          */
         post: operations["batchAddBookmarksToFolder"];
         delete?: never;
@@ -644,7 +856,7 @@ export interface paths {
         put?: never;
         /**
          * 북마크 폴더 생성
-         * @description HTTP 상태와 본문 status 모두 201 이다. 실패: 400 INVALID_INPUT(이름 공백·15자 초과) · 409 DUPLICATE_FOLDER_NAME
+         * @description HTTP 상태와 본문 status 모두 201 이다. 실패: 400 INVALID_INPUT(이름 공백·15자 초과) · 409 DUPLICATE_FOLDER_NAME · 409 BOOKMARK_FOLDER_LIMIT_EXCEEDED(회원당 폴더 200개 한도)
          */
         post: operations["createBookmarkFolder"];
         delete?: never;
@@ -710,7 +922,7 @@ export interface paths {
         };
         /**
          * 폴더별 북마크 게시글 조회
-         * @description folderKey 는 all(전체) · uncategorized(미분류) · 폴더 UUID 중 하나다. cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. sort 는 latest · oldest · title · viewed 다. 실패: 400 INVALID_INPUT(잘못된 key, 잘못된 cursor, 정렬이 달라진 cursor) · 403 FORBIDDEN(남의 폴더) · 404 FOLDER_NOT_FOUND
+         * @description folderKey 는 all(전체) · uncategorized(미분류) · 폴더 UUID 중 하나다. cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. sort 는 latest · oldest · title · viewed 다. 한 회원의 검색이 몰리면 의미 검색을 건너뛰고 키워드 검색 결과만 돌려준다(에러 아님). 실패: 400 INVALID_INPUT(잘못된 key, 잘못된 cursor, 정렬이 달라진 cursor) · 403 FORBIDDEN(남의 폴더) · 404 FOLDER_NOT_FOUND
          */
         get: operations["getBookmarkedPosts"];
         put?: never;
@@ -752,7 +964,7 @@ export interface paths {
         put?: never;
         /**
          * 북마크를 폴더에 추가
-         * @description 북마크가 안 돼 있었다면 함께 생성한다. 실패: 404 POST_NOT_FOUND · 404 FOLDER_NOT_FOUND · 403 FORBIDDEN(남의 폴더) · 409 BOOKMARK_LIMIT_EXCEEDED(북마크가 새로 생기는데 회원당 10,000개 한도에 닿음)
+         * @description 북마크가 안 돼 있었다면 함께 생성한다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 404 FOLDER_NOT_FOUND · 403 FORBIDDEN(남의 폴더) · 409 BOOKMARK_LIMIT_EXCEEDED(북마크가 새로 생기는데 회원당 10,000개 한도에 닿음)
          */
         post: operations["addBookmarkFolder"];
         /**
@@ -774,7 +986,7 @@ export interface paths {
         };
         /**
          * 내 댓글 목록 조회
-         * @description 로그인한 사용자가 작성한 댓글을 최신순으로 cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. 삭제된(톰스톤) 댓글은 제외한다. 댓글을 단 뒤 원글이 비공개로 전환되면 본인 소유가 아닌 한 목록에서도 제외된다. 실패: 400 INVALID_INPUT(잘못된 cursor)
+         * @description 로그인한 사용자가 작성한 댓글을 최신순으로 cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. 삭제된(톰스톤) 댓글은 제외한다. 댓글을 단 뒤 원글이 비공개로 전환되거나 숨겨지면 본인 소유가 아닌 한 목록에서도 제외된다. 숨긴 내 댓글은 hiddenReason 과 함께 준다. 실패: 400 INVALID_INPUT(잘못된 cursor)
          */
         get: operations["getMyComments"];
         put?: never;
@@ -797,14 +1009,14 @@ export interface paths {
         post?: never;
         /**
          * 댓글 삭제
-         * @description 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 403 FORBIDDEN(작성자가 아님)
+         * @description 실패: 404 COMMENT_NOT_FOUND(댓글 없음, 쓴 사람에게도 숨긴 데모 계정의 댓글) · 403 FORBIDDEN(작성자가 아님)
          */
         delete: operations["deleteComment"];
         options?: never;
         head?: never;
         /**
          * 댓글 수정
-         * @description 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 400 INVALID_INPUT(content·images 가 둘 다 비어 있음, 이미지 개수·본문 길이 초과) · 403 FORBIDDEN(작성자가 아님) · 409 COMMENT_DELETED(이미 삭제된 댓글) · 429 RATE_LIMIT_EXCEEDED(외부 링크를 다시 읽는 수정만 센다 - 링크를 넣거나 바꿨거나, 아직 읽지 못한 링크가 있을 때. 댓글 작성과 같은 한도)
+         * @description 실패: 404 COMMENT_NOT_FOUND(댓글 없음, 쓴 사람에게도 숨긴 데모 계정의 댓글) · 400 INVALID_INPUT(content·images 가 둘 다 비어 있음, 이미지 개수·본문 길이 초과) · 403 FORBIDDEN(작성자가 아님) · 409 COMMENT_DELETED(이미 삭제된 댓글) · 409 COMMENT_LIMIT_EXCEEDED(더 길게 고쳐서 글의 댓글 본문 합계가 500,000바이트를 넘음) · 429 RATE_LIMIT_EXCEEDED(외부 링크를 다시 읽는 수정만 센다 - 링크를 넣거나 바꿨거나, 아직 읽지 못한 링크가 있을 때. 댓글 작성과 같은 한도)
          */
         patch: operations["updateComment"];
         trace?: never;
@@ -819,13 +1031,13 @@ export interface paths {
         get?: never;
         /**
          * 댓글 좋아요
-         * @description 이미 좋아요한 상태여도 200 이다(멱등). data 는 {"isLiked": true} 다. 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 404 POST_NOT_FOUND(글 없음·비공개) · 400 INVALID_INPUT(삭제된 댓글)
+         * @description 이미 좋아요한 상태여도 200 이다(멱등). data 는 {"isLiked": true} 다. 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 404 POST_NOT_FOUND(글 없음·비공개) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 400 INVALID_INPUT(삭제되거나 숨긴 댓글)
          */
         put: operations["putCommentLike"];
         post?: never;
         /**
          * 댓글 좋아요 취소
-         * @description 좋아요하지 않은 상태여도 200 이다(멱등). data 는 {"isLiked": false} 다. 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 404 POST_NOT_FOUND(글 없음·비공개) · 400 INVALID_INPUT(삭제된 댓글)
+         * @description 좋아요하지 않은 상태여도 200 이다(멱등). data 는 {"isLiked": false} 다. 실패: 404 COMMENT_NOT_FOUND(댓글 없음) · 404 POST_NOT_FOUND(글 없음·비공개) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 400 INVALID_INPUT(삭제되거나 숨긴 댓글)
          */
         delete: operations["deleteCommentLike"];
         options?: never;
@@ -844,7 +1056,7 @@ export interface paths {
         put?: never;
         /**
          * 답글 작성
-         * @description 답글의 답글은 허용하지 않는다(최대 depth 1). HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 답글을 201로 돌려준다. 실패: 404 COMMENT_NOT_FOUND(부모 댓글이 없거나 지워짐) · 400 INVALID_INPUT(키 없음, content·images 가 둘 다 비어 있음, depth 초과, 이미지 개수·본문 길이 초과) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 409 DUPLICATE_COMMENT(다른 키로 1분 안에 같은 대상에 같은 본문을 등록함, 이미지 없는 답글만) · 429 RATE_LIMIT_EXCEEDED(댓글 작성과 같은 한도)
+         * @description 답글의 답글은 허용하지 않는다(최대 depth 1). HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 답글을 201로 돌려준다. 실패: 404 COMMENT_NOT_FOUND(부모 댓글이 없거나, 지워지거나, 숨겨짐) · 404 POST_NOT_FOUND(글이 비공개로 바뀜) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 400 INVALID_INPUT(키 없음, content·images 가 둘 다 비어 있음, depth 초과, 이미지 개수·본문 길이 초과) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 409 DUPLICATE_COMMENT(다른 키로 1분 안에 같은 대상에 같은 본문을 등록함, 이미지 없는 답글만) · 409 COMMENT_LIMIT_EXCEEDED(댓글 작성과 같은 한도) · 429 RATE_LIMIT_EXCEEDED(댓글 작성과 같은 한도)
          */
         post: operations["createReply"];
         delete?: never;
@@ -959,7 +1171,7 @@ export interface paths {
         };
         /**
          * 알림 목록 조회
-         * @description 내 글에 달린 댓글과 내 댓글에 달린 답글의 알림을 최신순으로 cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. 지워진 댓글과 볼 수 없게 된 글의 알림은 나오지 않는다. 90일이 지난 알림은 지워진다. 실패: 400 INVALID_INPUT(잘못된 cursor)
+         * @description 내 글에 달린 댓글, 내 댓글에 달린 답글, 운영자가 내 글이나 댓글 또는 내가 신고한 것을 처리한 결과의 알림을 최신순으로 cursor·size 로 이어 읽는다. 첫 쪽은 cursor 없이 요청하고, 다음 쪽은 응답의 nextCursor 를 그대로 보낸다. nextCursor 가 null 이면 마지막 쪽이다. 지워진 댓글과 볼 수 없게 된 글의 알림은 나오지 않는다. author·content 는 댓글·답글 알림에만, targetType 은 운영자가 처리한 알림에만 있다. 운영자가 처리한 알림에서 postId 가 null 이면 볼 수 없는 것의 결과다. 90일이 지난 알림은 지워진다. 실패: 400 INVALID_INPUT(잘못된 cursor)
          */
         get: operations["getNotifications"];
         put?: never;
@@ -1019,7 +1231,7 @@ export interface paths {
         };
         /**
          * 알림 요약 조회
-         * @description 확인하지 않은 알림 수(unseenCount)와 읽지 않은 알림(unread, 최근 100건까지)을 돌려준다.
+         * @description 확인하지 않은 알림 수(unseenCount)와 읽지 않은 댓글·답글 알림(unread, 최근 100건까지)을 돌려준다. unseenCount 는 운영자가 처리한 알림까지 센다.
          */
         get: operations["getSummary"];
         put?: never;
@@ -1065,7 +1277,7 @@ export interface paths {
         put?: never;
         /**
          * 게시글 등록
-         * @description URL 을 크롤링해 메타데이터를 추출하고 AI 요약을 비동기로 채운다. 10분 안에 같은 URL을 GET /link-preview 로 미리 본 적이 있으면 크롤링 대신 그 결과를 쓴다(읽지 못한 미리보기는 제외). HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 글을 201로 돌려주며 한도도 쓰지 않는다. 실패: 400 INVALID_INPUT(키 없음) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 400 INVALID_URL · 400 URL_UNRESOLVABLE(도메인 없음) · 400 URL_NOT_ALLOWED(내부망) · 403 EMAIL_NOT_VERIFIED · 404 FOLDER_NOT_FOUND · 403 FORBIDDEN(남의 폴더) · 409 DUPLICATE_POST(다른 키로 1시간 안에 같은 URL을 등록함) · 409 BOOKMARK_LIMIT_EXCEEDED(북마크와 함께 등록하는데 회원당 북마크 10,000개 한도에 닿음 - 글도 등록되지 않는다) · 429 RATE_LIMIT_EXCEEDED(회원당 시간당 등록 한도 초과)
+         * @description URL 을 크롤링해 메타데이터를 추출하고 AI 요약을 비동기로 채운다. 10분 안에 같은 URL을 GET /link-preview 로 미리 본 적이 있으면 크롤링 대신 그 결과를 쓴다(읽지 못한 미리보기는 제외). HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 글을 201로 돌려주며 한도도 쓰지 않는다. 실패: 400 INVALID_INPUT(키 없음) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 400 INVALID_URL · 400 URL_UNRESOLVABLE(도메인 없음) · 400 URL_NOT_ALLOWED(내부망) · 403 EMAIL_NOT_VERIFIED · 404 FOLDER_NOT_FOUND · 403 FORBIDDEN(남의 폴더) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(같은 키로 이미 등록한 글이 글쓴이에게도 숨긴 데모 계정의 글) · 409 DUPLICATE_POST(다른 키로 1시간 안에 같은 URL을 등록함) · 409 BOOKMARK_LIMIT_EXCEEDED(북마크와 함께 등록하는데 회원당 북마크 10,000개 한도에 닿음 - 글도 등록되지 않는다) · 429 RATE_LIMIT_EXCEEDED(회원당 시간당 등록 한도 초과)
          */
         post: operations["createPost"];
         delete?: never;
@@ -1083,21 +1295,21 @@ export interface paths {
         };
         /**
          * 게시글 상세 조회
-         * @description 비공개 글을 작성자 본인이 아닌 사용자가 조회하면(비로그인 포함) 존재 자체를 숨기기 위해 403 이 아니라 404 로 응답한다. 조회수와 열람 기록은 바꾸지 않는다(POST /post/{id}/view). 실패: 404 POST_NOT_FOUND
+         * @description 비공개 글을 작성자 본인이 아닌 사용자가 조회하면(비로그인 포함) 존재 자체를 숨기기 위해 403 이 아니라 404 로 응답한다. 운영자가 숨긴 글은 글쓴이에게만 hiddenReason 과 함께 주고, 다른 사용자에게는 숨겼다고 밝히는 code 로 404 를 준다. 조회수와 열람 기록은 바꾸지 않는다(POST /post/{id}/view). 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN(운영자가 숨긴 글) · 404 POST_HIDDEN_FOR_RIGHTS(권리 침해 요청으로 숨긴 글)
          */
         get: operations["getPostById"];
         put?: never;
         post?: never;
         /**
          * 게시글 삭제
-         * @description 첨부 이미지 정리 후 삭제한다(댓글은 FK cascade). 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님)
+         * @description 첨부 이미지 정리 후 삭제한다(댓글은 FK cascade). 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(글쓴이에게도 숨긴 데모 계정의 글)
          */
         delete: operations["deletePost"];
         options?: never;
         head?: never;
         /**
          * 게시글 수정
-         * @description 보낸 칸만 바꾼다. 없거나 null인 칸은 그대로 둔다. title에 빈 글자를 보내면 링크에서 제목을 다시 가져오고, categoryIds에 빈 목록을 보내면 모두 지운다. URL을 바꾸면 크롤링을 다시 하고(10분 안에 미리 본 URL이면 그 결과를 쓴다), title을 안 보냈으면 새 링크의 제목을 쓴다. 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님) · 400 INVALID_URL · 400 URL_UNRESOLVABLE · 400 URL_NOT_ALLOWED(URL을 바꾼 경우) · 429 RATE_LIMIT_EXCEEDED(URL을 바꾸거나 title을 비운 수정이 회원당 1시간 20번을 넘음)
+         * @description 보낸 칸만 바꾼다. 없거나 null인 칸은 그대로 둔다. title에 빈 글자를 보내면 링크에서 제목을 다시 가져오고, categoryIds에 빈 목록을 보내면 모두 지운다. URL을 바꾸면 크롤링을 다시 하고(10분 안에 미리 본 URL이면 그 결과를 쓴다), title을 안 보냈으면 새 링크의 제목을 쓴다. 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(글쓴이에게도 숨긴 데모 계정의 글) · 400 INVALID_URL · 400 URL_UNRESOLVABLE · 400 URL_NOT_ALLOWED(URL을 바꾼 경우) · 429 RATE_LIMIT_EXCEEDED(URL을 바꾸거나 title을 비운 수정이 회원당 1시간 20번을 넘음)
          */
         patch: operations["updatePost"];
         trace?: never;
@@ -1112,7 +1324,7 @@ export interface paths {
         get?: never;
         /**
          * 나만 보는 메모 저장
-         * @description 이 글에 적은 내 메모를 통째로 바꾼다(멱등). 내 글이 아니어도 볼 수 있는 글이면 적을 수 있고, 적은 사람의 응답에만 실린다. 빈 글자를 보내면 지운다 — 지울 때는 글 공개 여부를 확인하지 않는다. data 는 {"memo": "저장된 메모"} 형태이고 지웠으면 null 이다. 실패: 404 POST_NOT_FOUND(없거나 볼 수 없는 글) · 400 INVALID_INPUT(200자 초과)
+         * @description 이 글에 적은 내 메모를 통째로 바꾼다(멱등). 내 글이 아니어도 볼 수 있는 글이면 적을 수 있고, 적은 사람의 응답에만 실린다. 빈 글자를 보내면 지운다 — 지울 때는 글 공개 여부를 확인하지 않는다. data 는 {"memo": "저장된 메모"} 형태이고 지웠으면 null 이다. 실패: 404 POST_NOT_FOUND(없거나 볼 수 없는 글) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 400 INVALID_INPUT(200자 초과)
          */
         put: operations["updateMemo"];
         post?: never;
@@ -1133,7 +1345,7 @@ export interface paths {
         put?: never;
         /**
          * 게시글 조회 기록
-         * @description 상세 화면이 뜰 때 FE가 한 번 부른다. 같은 회원(비로그인은 같은 IP)은 UTC 하루에 한 번만 조회수를 올리고, 로그인 상태면 최근 열람 시각은 매번 갱신한다. 응답의 viewCount는 이 판단 뒤의 조회수다. 볼 수 없는 글은 상세 조회와 같은 기준으로 404. 실패: 404 POST_NOT_FOUND
+         * @description 상세 화면이 뜰 때 FE가 한 번 부른다. 같은 회원(비로그인은 같은 IP)은 UTC 하루에 한 번만 조회수를 올리고, 로그인 상태면 최근 열람 시각은 매번 갱신한다. 응답의 viewCount는 이 판단 뒤의 조회수다. 볼 수 없는 글은 상세 조회와 같은 기준으로 404. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글)
          */
         post: operations["recordPostView"];
         delete?: never;
@@ -1157,7 +1369,7 @@ export interface paths {
         head?: never;
         /**
          * 게시글 공개 범위 변경
-         * @description isPrivate 만 바꾼다. 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님)
+         * @description isPrivate 만 바꾼다. 운영자가 숨긴 글은 전체 공개로 바꿔도 되돌릴 때까지 다른 사용자에게 보이지 않는다. 실패: 404 POST_NOT_FOUND · 403 FORBIDDEN(작성자 아님) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(글쓴이에게도 숨긴 데모 계정의 글)
          */
         patch: operations["updateVisibility"];
         trace?: never;
@@ -1172,7 +1384,7 @@ export interface paths {
         get?: never;
         /**
          * 게시글 북마크
-         * @description 이미 저장된 상태여도 200 이다(멱등). 북마크만 보장하고 기존 폴더 소속은 건드리지 않는다 — 응답 folderIds 는 서버의 실제 소속이다. 실패: 404 POST_NOT_FOUND · 409 BOOKMARK_LIMIT_EXCEEDED(회원당 북마크 10,000개 한도 - 이미 저장한 글은 한도와 상관없이 200)
+         * @description 이미 저장된 상태여도 200 이다(멱등). 북마크만 보장하고 기존 폴더 소속은 건드리지 않는다 — 응답 folderIds 는 서버의 실제 소속이다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 409 BOOKMARK_LIMIT_EXCEEDED(회원당 북마크 10,000개 한도 - 이미 저장한 글은 한도와 상관없이 200)
          */
         put: operations["putPostBookmark"];
         post?: never;
@@ -1195,13 +1407,13 @@ export interface paths {
         };
         /**
          * 댓글 목록 조회
-         * @description 인증 토큰 없이도 호출 가능하다. 비공개 글의 댓글은 작성자만 볼 수 있고, 그 외에는 글이 없는 것처럼 404 로 응답한다. 실패: 404 POST_NOT_FOUND
+         * @description 인증 토큰 없이도 호출 가능하다. 비공개 글의 댓글은 작성자만 볼 수 있고, 그 외에는 글이 없는 것처럼 404 로 응답한다. 운영자가 숨긴 댓글은 자리만 남아 isHidden 이 true 이고, 쓴 사람에게만 본문과 hiddenReason 을 준다. 다른 사용자에게는 본문이 안내 문구로 바뀌고 작성자·링크 카드·좋아요 수가 비어 있다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글)
          */
         get: operations["getComments"];
         put?: never;
         /**
          * 댓글 작성
-         * @description HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 댓글을 201로 돌려준다. 실패: 404 POST_NOT_FOUND · 400 INVALID_INPUT(키 없음, content·images 가 둘 다 비어 있음, 이미지 개수·본문 길이 초과) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 409 DUPLICATE_COMMENT(다른 키로 1분 안에 같은 대상에 같은 본문을 등록함, 이미지 없는 댓글만) · 429 RATE_LIMIT_EXCEEDED(회원당 1분 5개 또는 1시간 60개를 넘음. 답글과 링크를 다시 읽는 수정도 함께 센다)
+         * @description HTTP 상태와 본문 status 모두 201 이다. Idempotency-Key 헤더(UUID)가 필수다. 같은 회원이 같은 키로 다시 보내면 새로 만들지 않고 처음 댓글을 201로 돌려준다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글) · 400 INVALID_INPUT(키 없음, content·images 가 둘 다 비어 있음, 이미지 개수·본문 길이 초과) · 400 INVALID_PATH_VARIABLE(키가 UUID 아님) · 409 DUPLICATE_COMMENT(다른 키로 1분 안에 같은 대상에 같은 본문을 등록함, 이미지 없는 댓글만) · 409 COMMENT_LIMIT_EXCEEDED(글 하나에 댓글·답글 500개 또는 본문 합계 500,000바이트 한도. 지운 댓글과 숨긴 댓글은 세지 않는다) · 429 RATE_LIMIT_EXCEEDED(회원당 1분 5개 또는 1시간 60개를 넘음. 답글과 링크를 다시 읽는 수정도 함께 센다)
          */
         post: operations["createComment"];
         delete?: never;
@@ -1220,15 +1432,55 @@ export interface paths {
         get?: never;
         /**
          * 게시글 좋아요
-         * @description 이미 좋아요한 상태여도 200 이다(멱등). data 는 {"isLiked": true, "likeCount": 12} 형태다. 실패: 404 POST_NOT_FOUND
+         * @description 이미 좋아요한 상태여도 200 이다(멱등). data 는 {"isLiked": true, "likeCount": 12} 형태다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글)
          */
         put: operations["putPostLike"];
         post?: never;
         /**
          * 게시글 좋아요 취소
-         * @description 좋아요하지 않은 상태여도 200 이다(멱등). data 는 {"isLiked": false, "likeCount": 11} 형태다. 실패: 404 POST_NOT_FOUND
+         * @description 좋아요하지 않은 상태여도 200 이다(멱등). data 는 {"isLiked": false, "likeCount": 11} 형태다. 실패: 404 POST_NOT_FOUND · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글)
          */
         delete: operations["deletePostLike"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 글이나 댓글 신고하기
+         * @description 누가 신고했는지는 글쓴이에게 알리지 않는다. detail 은 reason 이 RIGHTS(내 권리 침해)나 OTHER(기타)면 꼭 적는다. 처리하지 않은 내 신고가 이미 있으면 바꾸지 않고 200 이다(멱등). 실패: 403 ACCESS_DENIED(데모 계정) · 403 EMAIL_NOT_VERIFIED · 404 POST_NOT_FOUND·COMMENT_NOT_FOUND(없거나 볼 수 없음. 숨겼거나 지운 댓글 포함) · 404 POST_HIDDEN·POST_HIDDEN_FOR_RIGHTS(운영자가 숨긴 글이거나 그 글의 댓글) · 400 INVALID_INPUT(내가 쓴 것, detail 이 없거나 500자를 넘음) · 400 INVALID_REQUEST_BODY(빠진 값이나 모르는 값) · 429 RATE_LIMIT_EXCEEDED(하루 20건을 넘음. 한국 시각 자정에 풀린다)
+         */
+        post: operations["report"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/report/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 처리 전인 내 신고 조회
+         * @description 아직 처리하지 않은 내 신고의 글과 댓글 id 를 최근 100개까지 준다.
+         */
+        get: operations["getPendingReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1356,6 +1608,13 @@ export interface components {
             status: number;
             timestamp: string;
         };
+        ApiResponseAppealPageResponse: {
+            data: components["schemas"]["AppealPageResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
         ApiResponseBatchResultResponse: {
             data: components["schemas"]["BatchResultResponse"];
             message: string;
@@ -1454,6 +1713,13 @@ export interface components {
             status: number;
             timestamp: string;
         };
+        ApiResponseListAppealStatusResponse: {
+            data: components["schemas"]["AppealStatusResponse"][];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
         ApiResponseListCategoryResponse: {
             data: components["schemas"]["CategoryResponse"][];
             message: string;
@@ -1491,6 +1757,13 @@ export interface components {
         };
         ApiResponseNotificationSummaryResponse: {
             data: components["schemas"]["NotificationSummaryResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
+        ApiResponsePendingReportResponse: {
+            data: components["schemas"]["PendingReportResponse"];
             message: string;
             /** Format: int32 */
             status: number;
@@ -1552,6 +1825,20 @@ export interface components {
             status: number;
             timestamp: string;
         };
+        ApiResponseReportCountResponse: {
+            data: components["schemas"]["ReportCountResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
+        ApiResponseReportPageResponse: {
+            data: components["schemas"]["ReportPageResponse"];
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
         ApiResponseTokenResponse: {
             data: components["schemas"]["TokenResponse"];
             message: string;
@@ -1564,6 +1851,45 @@ export interface components {
             /** Format: int32 */
             status: number;
             timestamp: string;
+        };
+        AppealCardResponse: {
+            /** Format: date-time */
+            appealedAt: string;
+            /** Format: date-time */
+            hiddenAt: string;
+            /** Format: uuid */
+            hideId: string;
+            message: string;
+            note?: string | null;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS";
+            target: components["schemas"]["ModerationTargetResponse"];
+        };
+        AppealPageResponse: {
+            content: components["schemas"]["AppealCardResponse"][];
+            /** Format: int64 */
+            totalCount: number;
+        };
+        AppealRejectRequest: {
+            answer?: string | null;
+        };
+        AppealRequest: {
+            message: string;
+            /** Format: uuid */
+            targetId: string;
+            /** @enum {string} */
+            targetType: "POST" | "COMMENT";
+        };
+        AppealStatusResponse: {
+            answer?: string | null;
+            /** Format: date-time */
+            appealedAt?: string | null;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS";
+            /** Format: uuid */
+            targetId: string;
+            /** @enum {string} */
+            targetType: "POST" | "COMMENT";
         };
         BatchDeleteBookmarksRequest: {
             postIds: string[];
@@ -1622,14 +1948,22 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string|null} */
+            hiddenReason?: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | null;
             /** Format: uuid */
             id: string;
             isDeleted: boolean;
+            isHidden: boolean;
             isLiked: boolean;
             /** Format: int32 */
             likeCount: number;
             linkMetadata?: components["schemas"]["LinkMetadata"] | null;
             replies: components["schemas"]["CommentResponse"][];
+        };
+        ContentHideRequest: {
+            note?: string | null;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS";
         };
         CreateBookmarkFolderRequest: {
             name: string;
@@ -1746,6 +2080,41 @@ export interface components {
             /** Format: uuid */
             throughId: string;
         };
+        ModerationContentResponse: {
+            imageUrls: string[];
+            text?: string | null;
+            title?: string | null;
+            url?: string | null;
+        };
+        ModerationHideResponse: {
+            note?: string | null;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS";
+        };
+        ModerationPostResponse: {
+            /** Format: uuid */
+            id?: string | null;
+            isHidden: boolean;
+            title: string;
+        };
+        ModerationTargetResponse: {
+            /** Format: int32 */
+            authorHiddenCommentCount: number;
+            /** Format: int32 */
+            authorHiddenPostCount: number;
+            authorNickname?: string | null;
+            content?: components["schemas"]["ModerationContentResponse"] | null;
+            /** Format: date-time */
+            createdAt?: string | null;
+            exists: boolean;
+            hide?: components["schemas"]["ModerationHideResponse"] | null;
+            /** Format: uuid */
+            id: string;
+            isPrivate: boolean;
+            post?: components["schemas"]["ModerationPostResponse"] | null;
+            /** @enum {string} */
+            type: "POST" | "COMMENT";
+        };
         MyCommentPageResponse: {
             content: components["schemas"]["MyCommentResponse"][];
             nextCursor?: string | null;
@@ -1754,6 +2123,8 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string|null} */
+            hiddenReason?: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | null;
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -1774,20 +2145,24 @@ export interface components {
             nextCursor?: string | null;
         };
         NotificationResponse: {
-            author: components["schemas"]["NotificationAuthor"];
+            author?: components["schemas"]["NotificationAuthor"] | null;
             /** Format: uuid */
-            commentId: string;
-            content: string;
+            commentId?: string | null;
+            content?: string | null;
             /** Format: date-time */
             createdAt: string;
+            /** @enum {string|null} */
+            hideReason?: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | null;
             /** Format: uuid */
             id: string;
             isRead: boolean;
             /** Format: uuid */
-            postId: string;
-            postTitle: string;
+            postId?: string | null;
+            postTitle?: string | null;
+            /** @enum {string|null} */
+            targetType?: "POST" | "COMMENT" | null;
             /** @enum {string} */
-            type: "COMMENT" | "REPLY";
+            type: "COMMENT" | "REPLY" | "CONTENT_HIDDEN" | "CONTENT_RESTORED" | "CONTENT_DELETED" | "APPEAL_REJECTED" | "REPORT_HIDDEN" | "REPORT_DELETED" | "REPORT_NO_VIOLATION" | "REPORT_ALREADY_GONE" | "REPORT_RESTORED";
         };
         NotificationSummaryResponse: {
             unread: components["schemas"]["UnreadNotification"][];
@@ -1843,6 +2218,10 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        PendingReportResponse: {
+            commentIds: string[];
+            postIds: string[];
+        };
         PostAIAnalysisLogResponse: {
             /** Format: int32 */
             contentLength?: number | null;
@@ -1877,6 +2256,8 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             hasSummary: boolean;
+            /** @enum {string|null} */
+            hiddenReason?: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | null;
             /** Format: uuid */
             id: string;
             isPrivate: boolean;
@@ -1950,6 +2331,8 @@ export interface components {
             /** Format: date-time */
             createdAt?: string | null;
             description?: string | null;
+            /** @enum {string|null} */
+            hiddenReason?: "SPAM" | "ABUSE" | "SEXUAL" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | null;
             /** Format: uuid */
             id: string;
             isMemoMatch: boolean;
@@ -1997,6 +2380,50 @@ export interface components {
             platform?: string;
             token: string;
         };
+        ReportCardResponse: {
+            /** @enum {string|null} */
+            badge?: "HIDDEN" | "RESTORED" | "GONE_AFTER_HIDDEN" | "DELETED" | "NO_VIOLATION" | "ALREADY_GONE" | null;
+            reportedContent?: components["schemas"]["ModerationContentResponse"] | null;
+            reports: components["schemas"]["ReportResponse"][];
+            /** Format: date-time */
+            resolvedAt?: string | null;
+            target: components["schemas"]["ModerationTargetResponse"];
+        };
+        ReportCountResponse: {
+            /** Format: int64 */
+            appealCount: number;
+            /** Format: int64 */
+            openCount: number;
+            /** Format: int64 */
+            resolvedCount: number;
+        };
+        ReportDismissRequest: {
+            reportIds: string[];
+        };
+        ReportPageResponse: {
+            content: components["schemas"]["ReportCardResponse"][];
+            /** Format: int64 */
+            totalCount: number;
+        };
+        ReportRequest: {
+            detail?: string | null;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "NONCONSENSUAL_IMAGE" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | "OTHER";
+            /** Format: uuid */
+            targetId: string;
+            /** @enum {string} */
+            targetType: "POST" | "COMMENT";
+        };
+        ReportResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            detail?: string | null;
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            reason: "SPAM" | "ABUSE" | "SEXUAL" | "NONCONSENSUAL_IMAGE" | "PRIVACY" | "FRAUD" | "SELF_HARM" | "RIGHTS" | "OTHER";
+            reporterNickname?: string | null;
+        };
         SignupRequest: {
             /** Format: email */
             email: string;
@@ -2037,6 +2464,125 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getPendingAppeals: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseAppealPageResponse"];
+                };
+            };
+        };
+    };
+    reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                hideId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealRejectRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    deleteComment_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    hideComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentHideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    restoreComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                commentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
     getFeed: {
         parameters: {
             query?: never;
@@ -2253,6 +2799,188 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostAIRetryResponse"];
+                };
+            };
+        };
+    };
+    deletePost_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    hidePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentHideRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    restorePost: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                postId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    getReports: {
+        parameters: {
+            query?: {
+                status?: "OPEN" | "RESOLVED";
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReportPageResponse"];
+                };
+            };
+        };
+    };
+    getCounts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseReportCountResponse"];
+                };
+            };
+        };
+    };
+    dismiss: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDismissRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    getAppeals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseListAppealStatusResponse"];
+                };
+            };
+        };
+    };
+    appeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
         };
@@ -3758,6 +4486,50 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostLikeResponse"];
+                };
+            };
+        };
+    };
+    report: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+        };
+    };
+    getPendingReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApiResponsePendingReportResponse"];
                 };
             };
         };

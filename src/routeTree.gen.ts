@@ -14,6 +14,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as AdminIndexRouteImport } from './routes/_admin/index'
 import { Route as AdminBotsRouteImport } from './routes/_admin/bots'
 import { Route as AdminPostsRouteImport } from './routes/_admin/posts'
+import { Route as AdminReportsRouteImport } from './routes/_admin/reports'
 
 const AdminRoute = AdminRouteImport.update({
   id: '/_admin',
@@ -39,17 +40,24 @@ const AdminPostsRoute = AdminPostsRouteImport.update({
   path: '/posts',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminReportsRoute = AdminReportsRouteImport.update({
+  id: '/reports',
+  path: '/reports',
+  getParentRoute: () => AdminRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AdminIndexRoute
   '/login': typeof LoginRoute
   '/bots': typeof AdminBotsRoute
   '/posts': typeof AdminPostsRoute
+  '/reports': typeof AdminReportsRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/bots': typeof AdminBotsRoute
   '/posts': typeof AdminPostsRoute
+  '/reports': typeof AdminReportsRoute
   '/': typeof AdminIndexRoute
 }
 export interface FileRoutesById {
@@ -58,19 +66,21 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/_admin/bots': typeof AdminBotsRoute
   '/_admin/posts': typeof AdminPostsRoute
+  '/_admin/reports': typeof AdminReportsRoute
   '/_admin/': typeof AdminIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/bots' | '/posts'
+  fullPaths: '/' | '/login' | '/bots' | '/posts' | '/reports'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/bots' | '/posts' | '/'
+  to: '/login' | '/bots' | '/posts' | '/reports' | '/'
   id:
     | '__root__'
     | '/_admin'
     | '/login'
     | '/_admin/bots'
     | '/_admin/posts'
+    | '/_admin/reports'
     | '/_admin/'
   fileRoutesById: FileRoutesById
 }
@@ -116,18 +126,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPostsRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/_admin/reports': {
+      id: '/_admin/reports'
+      path: '/reports'
+      fullPath: '/reports'
+      preLoaderRoute: typeof AdminReportsRouteImport
+      parentRoute: typeof AdminRoute
+    }
   }
 }
 
 interface AdminRouteChildren {
   AdminBotsRoute: typeof AdminBotsRoute
   AdminPostsRoute: typeof AdminPostsRoute
+  AdminReportsRoute: typeof AdminReportsRoute
   AdminIndexRoute: typeof AdminIndexRoute
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminBotsRoute: AdminBotsRoute,
   AdminPostsRoute: AdminPostsRoute,
+  AdminReportsRoute: AdminReportsRoute,
   AdminIndexRoute: AdminIndexRoute,
 }
 

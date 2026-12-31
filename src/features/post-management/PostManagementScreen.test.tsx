@@ -3,6 +3,12 @@ import { toast } from '@baechan/ui/lib/toast/toast';
 import { KO_UI_TEXTS } from '@baechan/ui/texts/ko-ui-texts';
 import { UiTextsProvider } from '@baechan/ui/texts/UiTextsProvider';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRouter,
+  RouterContextProvider,
+} from '@tanstack/react-router';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -62,10 +68,14 @@ function renderScreen({ list = () => ok(listOf(2)), retry = () => ok({}), search
   startSession('token');
   vi.stubGlobal('fetch', fetchMock);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  // 숨기는 창이 히스토리를 쓴다
+  const router = createRouter({ routeTree: createRootRoute(), history: createMemoryHistory() });
   const screenWith = (current: PostSearch) => (
     <UiTextsProvider texts={KO_UI_TEXTS}>
       <QueryClientProvider client={queryClient}>
-        <PostManagementScreen search={current} onSearchChange={onSearchChange} />
+        <RouterContextProvider router={router as never}>
+          <PostManagementScreen search={current} onSearchChange={onSearchChange} />
+        </RouterContextProvider>
         <Toaster />
       </QueryClientProvider>
     </UiTextsProvider>

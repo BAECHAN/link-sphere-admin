@@ -12,15 +12,11 @@ import { useRef, useState } from 'react';
 import { FormProvider, useController, useForm, useWatch } from 'react-hook-form';
 
 import type { components } from '@/api/openapi.gen';
+import { notifyFailure } from '@/shared/failures';
+import { DialogForm } from '@/shared/FormDialog';
 
-import {
-  describeCheckFailure,
-  describeFailure,
-  describeUrlFailure,
-  notifyFailure,
-} from './failures';
+import { describeCheckFailure, describeSourceFailure, describeUrlFailure } from './failures';
 import { type FeedBot, type SourceValues, useCheckSource, useSaveSource } from './feed';
-import { DialogForm } from './FormDialog';
 import type { FeedSource } from './source-status';
 
 const MAX_NAME_LENGTH = 100;
@@ -67,7 +63,7 @@ export function SourceForm({
     },
     onError: (error) => {
       const urlFailure = describeUrlFailure(error);
-      const message = urlFailure ?? describeFailure(error, '저장하지');
+      const message = urlFailure ?? describeSourceFailure(error, '저장하지');
 
       // 저장하는 사이 창을 닫았으면 창 안에 보일 수 없다
       if (!formRef.current) {

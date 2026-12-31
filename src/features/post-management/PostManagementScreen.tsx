@@ -4,17 +4,19 @@ import { EmptyState } from '@baechan/ui/elements/EmptyState';
 import { ErrorState } from '@baechan/ui/elements/ErrorState';
 import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { RotateCw } from 'lucide-react';
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
+import { type ContentDialog, ContentDialogs } from '@/shared/moderation/ContentDialogs';
+import { Pagination } from '@/shared/Pagination';
 import { SearchForm } from '@/shared/SearchForm';
 import { SortMenu } from '@/shared/SortMenu';
+import { useDialog } from '@/shared/use-dialog';
 
 import { type PageSize, PAGE_SIZES, pageAfterResize, usePageSize } from './page-size';
 import { PageSizeSelect } from './PageSizeSelect';
-import { Pagination } from './Pagination';
 import { type PostSearch, type PostSort, SORT_LABELS, sortOf, TABS } from './post-search';
 import { PostFilter } from './PostFilter';
-import { usePosts, useRefreshPosts } from './posts';
+import { POSTS_KEY, usePosts, useRefreshPosts } from './posts';
 import { PostTable } from './PostTable';
 import { STATUS_INFO } from './status';
 
@@ -28,6 +30,11 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
   const [pageSize, setPageSize] = usePageSize();
   const { data, isError, isPending, isPlaceholderData, refetch } = usePosts(search, pageSize);
   const refresh = useRefreshPosts();
+  const dialog = useDialog<ContentDialog>('post-dialog');
+  /** 숨기거나 되돌리거나 지운 결과. 줄이 바뀐 것을 볼 수 없는 사람에게 읽어 준다 */
+  const [notice, setNotice] = useState('');
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const isDeleted = useRef(false);
   const { tab, status, q, page = 1 } = search;
   const sort = sortOf(search);
   // 순서가 바뀌면 보던 쪽은 뜻이 없어 첫 쪽부터 본다
@@ -36,6 +43,12 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
   const changePageSize = (next: PageSize) => {
     setPageSize(next);
     onSearchChange({ ...search, page: pageAfterResize(page, pageSize, next) }, { replace: true });
+  };
+  const openDialog = (next: ContentDialog) => {
+    // 같은 결과가 이어져도 다시 읽히게 비운다
+    setNotice('');
+    isDeleted.current = false;
+    dialog.open(next);
   };
   const lastPage = Math.max(1, Math.ceil((data?.totalCount ?? 0) / pageSize));
   // 글이 줄었거나 주소를 고쳐 없는 쪽을 열었다
@@ -59,7 +72,9 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
     <div className="mx-auto max-w-6xl max-md:pb-20 fit-height:flex fit-height:h-[calc(100svh-5rem)] fit-height:flex-col">
       <div className="flex flex-wrap items-start gap-x-3">
         <div className="flex-1">
-          <h1 className="text-screen-title">글 관리</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-screen-title">
+            글 관리
+          </h1>
           <p className="mt-1 text-sm text-fg-neutral-muted">
             AI 요약에 문제가 있는 글이에요. 다른 글은 검색해서 찾을 수 있어요.
           </p>
@@ -88,6 +103,10 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
           onSearch={(next) => onSearchChange({ q: next })}
         />
       </div>
+      {/* 표 안의 결과 칸은 마지막 글을 지우면 표와 함께 사라져 읽히지 않는다 */}
+      <p aria-live="polite" className="sr-only">
+        {notice}
+      </p>
       {q ? (
         <p role="status" className="my-4 text-sm md:my-3">
           <b className="break-all">‘{q}’</b>{' '}
@@ -134,6 +153,7 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
             sort={sort}
             onSortChange={changeSort}
             disabled={isPlaceholderData}
+            onDialogOpen={openDialog}
           />
         </>
       )}
@@ -155,6 +175,28 @@ export function PostManagementScreen({ search, onSearchChange }: PostManagementS
             </div>
           )}
         </div>
+      )}
+      {dialog.dialog && (
+        <ContentDialogs
+          dialog={dialog.dialog}
+          listKey={POSTS_KEY}
+          isOpen={dialog.isOpen}
+          onClose={dialog.close}
+          onDone={(done, hasDeleted = false) => {
+            isDeleted.current = hasDeleted;
+            setNotice(done);
+          }}
+          onClosed={(event) => {
+            dialog.forget();
+
+            // 창을 연 메뉴 버튼이 줄과 함께 사라지고, 마지막 글이면 표도 사라진다. 키보드 초점을 잃지 않게 제목으로 옮긴다
+            if (isDeleted.current) {
+              isDeleted.current = false;
+              event.preventDefault();
+              headingRef.current?.focus({ preventScroll: true });
+            }
+          }}
+        />
       )}
     </div>
   );

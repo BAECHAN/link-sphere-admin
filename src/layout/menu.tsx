@@ -1,14 +1,16 @@
 import { cn } from '@baechan/ui/lib/tailwind/utils';
 import { Link, linkOptions } from '@tanstack/react-router';
-import { Bot, PenLine } from 'lucide-react';
+import { Bot, Flag, PenLine } from 'lucide-react';
 import type { MouseEventHandler } from 'react';
 
 import type { Account } from '@/features/auth/account';
 import { LogoutButton } from '@/features/auth/LogoutButton';
+import { useTodoCount } from '@/shared/moderation/report-count';
 
 const MENU = linkOptions([
   { to: '/posts', label: '글 관리', Icon: PenLine },
   { to: '/bots', label: '봇 관리', Icon: Bot },
+  { to: '/reports', label: '신고', Icon: Flag },
 ]);
 
 type MenuLinksProps = {
@@ -21,6 +23,8 @@ type MenuLinksProps = {
 
 /** 메뉴 목록. 데스크톱의 위쪽 메뉴와 폰의 서랍이 함께 쓴다. */
 export function MenuLinks({ horizontal, replace, onClick }: MenuLinksProps) {
+  const todoCount = useTodoCount();
+
   return (
     <nav aria-label="주 메뉴" className={cn('shrink-0', horizontal && '-mb-px')}>
       <ul className={cn('flex gap-1', !horizontal && 'flex-col')}>
@@ -39,7 +43,26 @@ export function MenuLinks({ horizontal, replace, onClick }: MenuLinksProps) {
               )}
             >
               <Icon aria-hidden className="size-5 shrink-0" />
-              {label}
+              {to === '/reports' && todoCount > 0 ? (
+                <>
+                  {/* 이름표와 숫자를 따로 읽히면 쉼표 앞이 벌어진다. 읽히는 글은 한 덩어리로 둔다 */}
+                  <span className="sr-only">
+                    {label}, 처리할 일 {todoCount}
+                  </span>
+                  <span aria-hidden>{label}</span>
+                  <span
+                    aria-hidden
+                    className={cn(
+                      'rounded-full bg-bg-critical-solid px-1.5 text-xs font-medium text-fg-on-critical-solid tabular-nums',
+                      !horizontal && 'ml-auto'
+                    )}
+                  >
+                    {todoCount}
+                  </span>
+                </>
+              ) : (
+                label
+              )}
             </Link>
           </li>
         ))}

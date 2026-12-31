@@ -6,6 +6,10 @@ type Account = components['schemas']['AccountResponse'];
 export type Post = components['schemas']['PostAdminResponse'];
 type Feed = components['schemas']['FeedAdminResponse'];
 export type FeedSource = Feed['sources'][number];
+export type ReportCard = components['schemas']['ReportCardResponse'];
+export type AppealCard = components['schemas']['AppealCardResponse'];
+type Target = components['schemas']['ModerationTargetResponse'];
+type HideRequest = components['schemas']['ContentHideRequest'];
 
 const ADMIN: Account = {
   id: '00000000-0000-0000-0000-000000000001',
@@ -150,6 +154,69 @@ export const makeSources = (sources: Partial<FeedSource>[]): FeedSource[] =>
     ...source,
   }));
 
+const MINUTE_MS = 60_000;
+
+/** 지금부터 몇 분 전 */
+export const minutesAgo = (minutes: number) =>
+  new Date(Date.now() - minutes * MINUTE_MS).toISOString();
+
+const targetId = (index: number) => `00000000-0000-0000-0005-${String(index).padStart(12, '0')}`;
+
+/** 누구나 보는 글이나 댓글 */
+export const makeTarget = (index: number, changes: Partial<Target> = {}): Target => ({
+  type: 'POST',
+  id: targetId(index),
+  authorNickname: '하늘',
+  createdAt: minutesAgo(3_000),
+  exists: true,
+  isPrivate: false,
+  content:
+    changes.type === 'COMMENT'
+      ? { text: `댓글 ${index}`, imageUrls: [] }
+      : { title: `글 ${index}`, url: `https://blog.example.com/${index}`, imageUrls: [] },
+  authorHiddenPostCount: 0,
+  authorHiddenCommentCount: 0,
+  ...changes,
+});
+
+/** 신고 한 건이 온 카드. 신고한 뒤에 바뀌지 않았다 */
+export function makeReport(
+  index: number,
+  { target, ...changes }: Partial<Omit<ReportCard, 'target'>> & { target?: Partial<Target> } = {}
+): ReportCard {
+  const reported = makeTarget(index, target);
+
+  return {
+    target: reported,
+    reportedContent: reported.content,
+    reports: [
+      {
+        id: `00000000-0000-0000-0006-${String(index).padStart(12, '0')}`,
+        reporterNickname: '바람',
+        reason: 'SPAM',
+        createdAt: minutesAgo(130),
+      },
+    ],
+    ...changes,
+  };
+}
+
+/** 숨긴 글을 다시 봐 달라는 요청 */
+export function makeAppeal(
+  index: number,
+  { target, ...changes }: Partial<Omit<AppealCard, 'target'>> & { target?: Partial<Target> } = {}
+): AppealCard {
+  return {
+    hideId: `00000000-0000-0000-0007-${String(index).padStart(12, '0')}`,
+    target: makeTarget(index, { hide: { reason: 'SPAM' }, ...target }),
+    reason: 'SPAM',
+    hiddenAt: minutesAgo(2_000),
+    message: '써 보고 좋아서 올렸어요.',
+    appealedAt: minutesAgo(1_500),
+    ...changes,
+  };
+}
+
 type FakeServerOptions = {
   /** false면 비밀번호가 맞아도 로그인되지 않는다 */
   isAdmin?: boolean;
@@ -160,6 +227,9 @@ type FakeServerOptions = {
   /** 최신 글부터 적는다 */
   posts?: Post[];
   sources?: FeedSource[];
+  /** 처리한 신고는 resolvedAt이 있다 */
+  reports?: ReportCard[];
+  appeals?: AppealCard[];
 };
 
 /** 서버의 인증을 흉내 낸다. 토큰을 만료시키거나 로그인을 끊어 볼 수 있다. 탭을 여러 개 쓰면 context를 넘긴다. */
@@ -171,6 +241,8 @@ export async function fakeServer(
     passkeyId,
     posts = makePosts(3),
     sources = makeSources([{}]),
+    reports = [],
+    appeals = [],
   }: FakeServerOptions = {}
 ) {
   const state = {
@@ -193,6 +265,14 @@ export async function fakeServer(
     feed: { bots: BOTS, sources } as Feed,
     /** 봇 관리에서 보낸 요청. "PUT /admin/feed/source/…" */
     feedRequests: [] as string[],
+    reports,
+    appeals,
+    /** 신고 목록과 요청 목록을 받아 간 횟수. 서버는 그때마다 기록을 남긴다 */
+    reportViews: 0,
+    /** 숨기기, 되돌리기, 지우기, 신고와 요청 처리로 보낸 것 */
+    moderated: [] as { request: string; body?: unknown }[],
+    /** 이 code로 처리를 거절한다 */
+    moderationFailure: '',
   };
 
   /** 서버처럼 패스키가 있으면 확인, 없으면 등록 단계를 준다 */
@@ -383,11 +463,99 @@ export async function fakeServer(
       return ok({ requestedIds, skippedIds: postIds.filter((id) => !requestedIds.includes(id)) });
     }
 
+    if (path === '/admin/report/count') {
+      return ok({
+        openCount: state.reports.filter(({ resolvedAt }) => !resolvedAt).length,
+        resolvedCount: state.reports.filter(({ resolvedAt }) => resolvedAt).length,
+        appealCount: state.appeals.length,
+      });
+    }
+
+    if (path === '/admin/report' || path === '/admin/appeal') {
+      const params = new URL(request.url()).searchParams;
+      const isResolved = params.get('status') === 'RESOLVED';
+      const found =
+        path === '/admin/appeal'
+          ? state.appeals
+          : state.reports.filter(({ resolvedAt }) => Boolean(resolvedAt) === isResolved);
+      const size = Number(params.get('size'));
+      const start = (Number(params.get('page')) - 1) * size;
+
+      state.reportViews += 1;
+
+      return ok({ content: found.slice(start, start + size), totalCount: found.length });
+    }
+
+    if (/^\/admin\/(report|appeal|post|comment)\//.test(path)) {
+      return handleModeration(request.method(), path, request.postDataJSON());
+    }
+
     if (path.startsWith('/admin/feed')) {
       return handleFeed(request.method(), path, request.postDataJSON());
     }
 
     return fail(404, 'NOT_FOUND');
+
+    /** 처리하면 신고는 처리한 신고로 옮기고 요청은 목록에서 뺀다 */
+    function handleModeration(method: string, path: string, body?: unknown) {
+      const id = path.split('/')[3];
+
+      state.moderated.push(
+        body ? { request: `${method} ${path}`, body } : { request: `${method} ${path}` }
+      );
+
+      if (state.moderationFailure) {
+        return fail(
+          state.moderationFailure.endsWith('_NOT_FOUND') ? 404 : 409,
+          state.moderationFailure
+        );
+      }
+
+      const isRestored = method === 'DELETE' && path.endsWith('/hide');
+      const isDeleted = method === 'DELETE' && !isRestored;
+      const { reason, note } = (body ?? {}) as Partial<HideRequest>;
+      const { reportIds = [] } = (body ?? {}) as { reportIds?: string[] };
+      const resolve = (card: ReportCard, badge: ReportCard['badge']): ReportCard => ({
+        ...card,
+        badge,
+        resolvedAt: card.resolvedAt ?? new Date().toISOString(),
+      });
+
+      state.appeals = state.appeals.filter(
+        ({ hideId, target }) => hideId !== id && target.id !== id
+      );
+      state.reports = state.reports.map((card) => {
+        if (card.reports.some((report) => reportIds.includes(report.id))) {
+          return resolve(card, card.target.exists ? 'NO_VIOLATION' : 'ALREADY_GONE');
+        }
+
+        if (card.target.id !== id) {
+          return card;
+        }
+
+        if (isDeleted) {
+          return {
+            ...resolve(card, 'DELETED'),
+            reportedContent: null,
+            target: { ...card.target, exists: false, content: null, hide: null },
+          };
+        }
+
+        return {
+          ...resolve(card, isRestored ? 'RESTORED' : 'HIDDEN'),
+          target: { ...card.target, hide: isRestored || !reason ? null : { reason, note } },
+        };
+      });
+      state.posts = state.posts.flatMap((post) => {
+        if (post.id !== id) {
+          return [post];
+        }
+
+        return isDeleted ? [] : [{ ...post, hiddenReason: isRestored ? null : reason }];
+      });
+
+      return ok();
+    }
 
     /** 주소에 실패 code를 적으면(https://blog.example.com/FEED_EMPTY) 그 이유로 거절한다 */
     function handleFeed(method: string, path: string, body: Record<string, string>) {
