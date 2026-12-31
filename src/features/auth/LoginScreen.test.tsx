@@ -112,6 +112,31 @@ it('허용하지 않은 인터넷 주소면 지금 주소를 알린다', async (
   expect(await screen.findByRole('alert')).toHaveTextContent('지금 주소는 203.0.113.7/32예요.');
 });
 
+it.each([
+  {
+    reason: '복구 코드가 틀리면',
+    reply: rejected(400, { code: 'INVALID_RECOVERY_CODE' }),
+    message: '복구 코드가 맞지 않아요.',
+  },
+  {
+    reason: '복구 코드를 보내지 못하면',
+    reply: () => {
+      throw new TypeError('Failed to fetch');
+    },
+    message: '서버와 연결하지 못했어요.',
+  },
+])('$reason 이유를 알리고 적은 코드를 남긴다', async ({ reply, message }) => {
+  getCredential.mockRejectedValue(new DOMException('취소', 'NotAllowedError'));
+
+  await submitWith((request) => (request.url.endsWith('/recovery') ? reply() : succeed(request)));
+  await userEvent.click(await screen.findByRole('button', { name: '복구 코드로 들어가기' }));
+  await userEvent.type(await screen.findByLabelText('복구 코드'), 'my-code');
+  await userEvent.click(screen.getByRole('button', { name: '확인' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent(message);
+  expect(screen.getByLabelText('복구 코드')).toHaveValue('my-code');
+});
+
 it('비밀번호가 틀리면 남은 횟수를 알리고, 이메일은 남기고 비밀번호만 비운다', async () => {
   const { onSuccess } = await submitWith(
     rejected(401, { code: 'INVALID_CREDENTIALS', failedAttempts: 2, maxAttempts: 5 })
