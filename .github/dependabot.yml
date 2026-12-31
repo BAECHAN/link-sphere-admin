@@ -25,6 +25,10 @@ updates:
       - dependency-name: '*'
         dependency-type: direct
         update-types: ['version-update:semver-minor', 'version-update:semver-patch']
+    # 나온 지 하루가 지난 버전부터 올린다(기본값은 3일, 가장 짧은 값이 1일). 직접 올린 새 버전이 잠금 파일에 있으면 그 버전이 기간을
+    # 채울 때까지 다른 패키지까지 모두 멈춰서 줄였다(2026-12-31 사용자 결정, #30의 첫 실행이 이렇게 실패했다).
+    cooldown:
+      default-days: 1
     groups:
       npm:
         patterns: ['*']
