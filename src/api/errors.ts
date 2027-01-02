@@ -1,5 +1,11 @@
+import type { components } from './openapi.gen';
+
+/** 서버가 정한 오류 코드. 여기 없는 코드와 비교하면 타입 오류가 난다. */
+export type ErrorCode = components['schemas']['ErrorCode'];
+
 type ErrorDetails = {
-  code?: string;
+  /** 405처럼 서버 프레임워크가 정하는 오류는 목록에 없는 값이 온다. 비교하지 않으니 적지 않는다 */
+  code?: ErrorCode;
   message?: string;
   failedAttempts?: number;
   maxAttempts?: number;
@@ -7,7 +13,7 @@ type ErrorDetails = {
   clientNetwork?: string;
 };
 
-/** 서버가 거절한 요청. 오류 본문은 서버 스펙에 없어 쓰는 값만 여기 적는다. */
+/** 서버가 거절한 요청. 방화벽이 막으면 본문이 JSON이 아니라서, 쓰는 값만 골라 모두 선택으로 적는다. */
 export class ApiError extends Error {
   override name = 'ApiError';
 
