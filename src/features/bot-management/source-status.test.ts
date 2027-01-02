@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { SourceSort } from './bot-search';
 import {
@@ -37,6 +37,15 @@ describe('statusOf', () => {
 });
 
 describe('describeLastCrawl', () => {
+  // 올해가 아닌 날짜에는 연도가 붙으므로 오늘을 정해 둔다
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T00:00:00Z') });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it.each([
     ['정상이면 읽은 때', {}, ['12월 22일 07:00']],
     [

@@ -621,6 +621,9 @@ test('PC에서 건너뛴 글이 있으면 쪽 번호와 표를 가리지 않는 
 });
 
 test('글 아래로 분석 기록을 최신부터 펼치고 접는다', async ({ page }) => {
+  // 올해가 아닌 날짜에는 연도가 붙으므로 오늘을 정해 둔다
+  await page.clock.setFixedTime('2026-12-24T03:00:00Z');
+
   const [first, second, third] = makePosts(3);
 
   if (!first || !second || !third) {
