@@ -1988,6 +1988,20 @@ export interface components {
             /** Format: email */
             email: string;
         };
+        /** @enum {string} */
+        ErrorCode: "INVALID_INPUT" | "INVALID_PATH_VARIABLE" | "INVALID_REQUEST_BODY" | "WEAK_PASSWORD" | "INVALID_URL" | "URL_UNRESOLVABLE" | "URL_NOT_ALLOWED" | "FEED_UNREACHABLE" | "FEED_NOT_DETECTED" | "FEED_EMPTY" | "INVALID_IMAGE" | "IMAGE_TOO_LARGE" | "IMAGE_TOO_COMPLEX" | "IMAGE_TOO_MANY_FRAMES" | "NOT_LOGGED_IN" | "TOKEN_EXPIRED" | "INVALID_TOKEN" | "MISSING_REFRESH_TOKEN" | "INVALID_REFRESH_TOKEN" | "INVALID_CREDENTIALS" | "INVALID_ACTION_TOKEN" | "INVALID_PASSKEY" | "INVALID_RECOVERY_CODE" | "FORBIDDEN" | "ACCESS_DENIED" | "EMAIL_NOT_VERIFIED" | "ADMIN_NETWORK_NOT_ALLOWED" | "NOT_FOUND" | "POST_NOT_FOUND" | "POST_HIDDEN" | "POST_HIDDEN_FOR_RIGHTS" | "COMMENT_NOT_FOUND" | "CATEGORY_NOT_FOUND" | "FOLDER_NOT_FOUND" | "FEED_SOURCE_NOT_FOUND" | "UPLOADED_IMAGE_NOT_FOUND" | "COMMENT_DELETED" | "CONTENT_NOT_HIDDEN" | "APPEAL_NOT_PENDING" | "DUPLICATE_MEMBER" | "DUPLICATE_NICKNAME" | "DUPLICATE_POST" | "DUPLICATE_COMMENT" | "DUPLICATE_FOLDER_NAME" | "DUPLICATE_FEED_SOURCE" | "DUPLICATE_RESOURCE" | "BOOKMARK_LIMIT_EXCEEDED" | "BOOKMARK_FOLDER_LIMIT_EXCEEDED" | "COMMENT_LIMIT_EXCEEDED" | "SESSION_MISMATCH" | "CONCURRENT_UPDATE" | "RATE_LIMIT_EXCEEDED" | "UPLOAD_LIMIT_PER_MINUTE" | "UPLOAD_LIMIT_PER_HOUR" | "PASSWORD_LOCKED" | "INTERNAL_SERVER_ERROR";
+        ErrorResponse: {
+            clientNetwork?: string | null;
+            code: string | components["schemas"]["ErrorCode"];
+            /** Format: int32 */
+            failedAttempts?: number | null;
+            /** Format: int32 */
+            maxAttempts?: number | null;
+            message: string;
+            /** Format: int32 */
+            status: number;
+            timestamp: string;
+        };
         FeedAdminResponse: {
             bots: components["schemas"]["FeedBotResponse"][];
             sources: components["schemas"]["FeedSourceResponse"][];
@@ -2485,6 +2499,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAppealPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     reject: {
@@ -2511,6 +2534,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteComment_1: {
@@ -2531,6 +2563,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2559,6 +2600,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     restoreComment: {
@@ -2581,6 +2631,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getFeed: {
@@ -2599,6 +2658,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseFeedAdminResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2627,6 +2695,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     createSource: {
@@ -2651,6 +2728,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseFeedSourceCreateResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     checkSource: {
@@ -2673,6 +2759,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseFeedSourceCheckResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2701,6 +2796,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteSource: {
@@ -2721,6 +2825,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2747,6 +2860,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2777,6 +2899,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostAdminPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     retryAIAnalysis: {
@@ -2801,6 +2932,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostAIRetryResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deletePost_1: {
@@ -2821,6 +2961,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2849,6 +2998,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     restorePost: {
@@ -2869,6 +3027,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2895,6 +3062,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseReportPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getCounts: {
@@ -2913,6 +3089,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseReportCountResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2939,6 +3124,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getAppeals: {
@@ -2957,6 +3151,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListAppealStatusResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2983,6 +3186,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getAccount: {
@@ -3001,6 +3213,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAccountResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3027,6 +3248,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAccountResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteAccount: {
@@ -3051,6 +3281,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     checkNicknameAvailability: {
@@ -3071,6 +3310,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseNicknameAvailabilityResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3097,6 +3345,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseTokenResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     login_1: {
@@ -3119,6 +3376,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminLoginStepResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3145,6 +3411,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAdminTokenResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     registerPasskey: {
@@ -3167,6 +3442,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseAdminPasskeyRegistrationResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3193,6 +3477,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAdminLoginStepResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     logout_1: {
@@ -3213,6 +3506,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3239,6 +3541,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAdminTokenResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     checkEmailAvailability: {
@@ -3259,6 +3570,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseEmailAvailabilityResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3283,6 +3603,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3311,6 +3640,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     login: {
@@ -3335,6 +3673,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseTokenResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     logout: {
@@ -3357,6 +3704,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     logoutAll: {
@@ -3375,6 +3731,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3399,6 +3764,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3427,6 +3801,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     refresh: {
@@ -3449,6 +3832,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseTokenResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3475,6 +3867,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseAccountResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     batchDeleteBookmarks: {
@@ -3497,6 +3898,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseBatchResultResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3525,6 +3935,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseBatchResultResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     batchRemoveBookmarksFromFolder: {
@@ -3551,6 +3970,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseBatchResultResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getBookmarkFolders: {
@@ -3569,6 +3997,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseBookmarkFolderListResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3595,6 +4032,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseBookmarkFolderResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteBookmarkFolder: {
@@ -3615,6 +4061,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3643,6 +4098,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseBookmarkFolderResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     putBookmarkFolderPin: {
@@ -3665,6 +4129,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseBookmarkFolderPinResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteBookmarkFolderPin: {
@@ -3685,6 +4158,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseBookmarkFolderPinResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3714,6 +4196,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     clearBookmarkFolders: {
@@ -3734,6 +4225,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostBookmarkResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3757,6 +4257,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostBookmarkResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3784,6 +4293,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostBookmarkResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getMyComments: {
@@ -3807,6 +4325,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseMyCommentPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteComment: {
@@ -3827,6 +4354,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3855,6 +4391,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseCommentResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     putCommentLike: {
@@ -3877,6 +4422,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseCommentLikeResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteCommentLike: {
@@ -3897,6 +4451,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCommentLikeResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3927,6 +4490,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseCommentResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getAllCategories: {
@@ -3945,6 +4517,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListCategoryResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3967,6 +4548,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseCategoryResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -3993,6 +4583,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deleteToken: {
@@ -4017,6 +4616,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     previewLink: {
@@ -4037,6 +4645,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseLinkPreviewResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4060,6 +4677,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseNotificationPageResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4086,6 +4712,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     markSeen: {
@@ -4110,6 +4745,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getSummary: {
@@ -4128,6 +4772,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseNotificationSummaryResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4150,6 +4803,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": string;
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4180,6 +4842,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostPageResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     createPost: {
@@ -4206,6 +4877,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getPostById: {
@@ -4228,6 +4908,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deletePost: {
@@ -4248,6 +4937,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseUnit"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4276,6 +4974,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     updateMemo: {
@@ -4302,6 +5009,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostMemoResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     recordPostView: {
@@ -4322,6 +5038,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostViewRecordResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4350,6 +5075,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     putPostBookmark: {
@@ -4370,6 +5104,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostBookmarkResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4394,6 +5137,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostBookmarkResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getComments: {
@@ -4414,6 +5166,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseListCommentResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4444,6 +5205,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseCommentResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     putPostLike: {
@@ -4466,6 +5236,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponsePostLikeResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     deletePostLike: {
@@ -4486,6 +5265,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePostLikeResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4512,6 +5300,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     getPendingReports: {
@@ -4530,6 +5327,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponsePendingReportResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -4556,6 +5362,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseImageUploadResponse"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     delete: {
@@ -4578,6 +5393,15 @@ export interface operations {
                     "*/*": components["schemas"]["ApiResponseUnit"];
                 };
             };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     complete: {
@@ -4598,6 +5422,15 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApiResponseImageUploadStatusResponse"];
+                };
+            };
+            /** @description 오류 응답 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

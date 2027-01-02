@@ -1,8 +1,8 @@
-import { NetworkError } from '@/api/errors';
+import { type ErrorCode, NetworkError } from '@/api/errors';
 import { codeOf, describeFailure } from '@/shared/failures';
 
 /** 관리자가 주소를 고쳐서 풀 수 있는 실패 */
-const URL_FAILURES: Record<string, string> = {
+const URL_FAILURES: Partial<Record<ErrorCode, string>> = {
   FEED_UNREACHABLE:
     '사이트에 접속하지 못했어요. 주소가 맞는지 확인하거나 잠시 뒤 다시 시도해 주세요.',
   FEED_NOT_DETECTED: '여기서는 피드를 찾지 못했어요. 피드(RSS) 주소를 직접 넣어 주세요.',
@@ -14,7 +14,11 @@ const URL_FAILURES: Record<string, string> = {
 };
 
 /** 주소가 문제면 주소 칸에 보일 이유. 아니면 undefined다. */
-export const describeUrlFailure = (error: Error) => URL_FAILURES[codeOf(error) ?? ''];
+export function describeUrlFailure(error: Error) {
+  const code = codeOf(error);
+
+  return code && URL_FAILURES[code];
+}
 
 export function describeCheckFailure(error: Error) {
   return (
