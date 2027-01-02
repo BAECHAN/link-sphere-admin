@@ -85,6 +85,8 @@ const open = async (page: Page, sources: FeedSource[] = SOURCES, url = '/bots') 
 };
 
 test('메뉴에서 열면 등록 최신순으로 보이고, 봇 탭은 주소에 남는다', async ({ page, isMobile }) => {
+  // 올해가 아닌 날짜에는 연도가 붙으므로 오늘을 정해 둔다
+  await page.clock.install({ time: new Date('2026-12-26T03:00:00Z') });
   await fakeServer(page, { signedIn: true, sources: SOURCES });
   await page.goto('/posts');
 
